@@ -3,7 +3,7 @@
         'name' => 'gaincommerce/gaincommerce-nmi-payment-gateway-for-woocommerce',
         'pretty_version' => 'dev-main',
         'version' => 'dev-main',
-        'reference' => '212df61a896231bae85f63b17f6bc18d6012a9a8',
+        'reference' => '31983eed89439aa09c75283159cfbf2577160bc8',
         'type' => 'wordpress-plugin',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -13,7 +13,7 @@
         'gaincommerce/gaincommerce-nmi-payment-gateway-for-woocommerce' => array(
             'pretty_version' => 'dev-main',
             'version' => 'dev-main',
-            'reference' => '212df61a896231bae85f63b17f6bc18d6012a9a8',
+            'reference' => '31983eed89439aa09c75283159cfbf2577160bc8',
             'type' => 'wordpress-plugin',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),

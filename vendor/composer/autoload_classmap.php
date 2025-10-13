@@ -12,6 +12,7 @@ return array(
     'APNMIPaymentGateway\\API\\NMI_Response_Handler' => $baseDir . '/src/API/NMI_Response_Handler.php',
     'APNMIPaymentGateway\\Gateway' => $baseDir . '/src/Gateway.php',
     'APNMIPaymentGateway\\Logger' => $baseDir . '/src/Logger.php',
+    'APNMIPaymentGateway\\Parse_Response_Codes' => $baseDir . '/src/Parse_Response_Codes.php',
     'APNMIPaymentGateway\\Plugin' => $baseDir . '/src/Plugin.php',
     'APNMIPaymentGateway\\Single_Instance_Trait' => $baseDir . '/src/Single_Instance_Trait.php',
     'APNMIPaymentGateway\\WC\\NMI_Blocks_Payment_Method' => $baseDir . '/src/WC/NMI_Blocks_Payment_Method.php',

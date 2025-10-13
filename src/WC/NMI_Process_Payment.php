@@ -53,23 +53,33 @@ class NMI_Process_Payment
             'country'           => $order->get_billing_country(),
             'phone'             => $order->get_billing_phone(),
             'email'             => $order->get_billing_email(),
-            'orderid'           => $order->get_order_number(),
-            'orderdescription'  => sprintf('Order #%s', $order->get_order_number()),
-            'ccnumber'          => isset($config['card_data']['ccnumber']) ? $config['card_data']['ccnumber'] : '',
-            'ccexp'             => isset($config['card_data']['ccexp']) ? $config['card_data']['ccexp'] : '',
-            'cvv'               => isset($config['card_data']['cvv']) ? $config['card_data']['cvv'] : '',
+            'shipping'          => [
+                'shipping_firstname' => $order->get_shipping_first_name(),
+                'shipping_lastname'  => $order->get_shipping_last_name(),
+                'shipping_address1'   => $order->get_shipping_address_1(),
+                'shipping_address2'   => $order->get_shipping_address_2(),
+                'shipping_city'       => $order->get_shipping_city(),
+                'shipping_state'      => $order->get_shipping_state(),
+                'shipping_postcode'   => $order->get_shipping_postcode(),
+                'shipping_country'    => $order->get_shipping_country(),
+                'shipping_phone'      => $order->get_billing_phone(),
+                'shipping_email'      => $order->get_billing_email(),
+            ],
+            'orderid'               => $order->get_order_number(),
+            'orderdescription'      => sprintf('Order #%s', $order->get_order_number()),
+            'ccnumber'              => isset($config['card_data']['ccnumber']) ? $config['card_data']['ccnumber'] : '',
+            'ccexp'                 => isset($config['card_data']['ccexp']) ? $config['card_data']['ccexp'] : '',
+            'cvv'                   => isset($config['card_data']['cvv']) ? $config['card_data']['cvv'] : '',
         ];
 
         // Process payment based on transaction mode
 
         // Use the new API factory
         $factory = NMI_API_Factory::get_instance();
-
         
         $payment_api = $factory->create_payment_api($config);
 
         $response_handler = $factory->create_response_handler();
-
         if ($config['transaction_mode'] === 'auth') {
             $api_response = $payment_api->process_auth($payment_data);
         } else {
@@ -78,7 +88,7 @@ class NMI_Process_Payment
 
         // Process and standardize response
         $processed_response = $response_handler->process_response($api_response);
-        
+
         // Return standardized response format
         if ($processed_response['success']) {
             return [
@@ -86,6 +96,9 @@ class NMI_Process_Payment
                 'transaction_id' => $processed_response['transaction_id'],
                 'auth_code' => $processed_response['auth_code'],
                 'response_message' => $processed_response['response_message'],
+                'cvv_response' => $processed_response['cvv_response'],
+                'avs_response' => $processed_response['avs_response'],
+                'response_code' => $processed_response['response_code'],
             ];
         } else {
             return [

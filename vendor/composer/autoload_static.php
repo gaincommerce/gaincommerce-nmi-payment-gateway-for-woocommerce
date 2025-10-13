@@ -27,6 +27,7 @@ class ComposerStaticInitbfc82c7640a040805a3d7354661549a3
         'APNMIPaymentGateway\\API\\NMI_Response_Handler' => __DIR__ . '/../..' . '/src/API/NMI_Response_Handler.php',
         'APNMIPaymentGateway\\Gateway' => __DIR__ . '/../..' . '/src/Gateway.php',
         'APNMIPaymentGateway\\Logger' => __DIR__ . '/../..' . '/src/Logger.php',
+        'APNMIPaymentGateway\\Parse_Response_Codes' => __DIR__ . '/../..' . '/src/Parse_Response_Codes.php',
         'APNMIPaymentGateway\\Plugin' => __DIR__ . '/../..' . '/src/Plugin.php',
         'APNMIPaymentGateway\\Single_Instance_Trait' => __DIR__ . '/../..' . '/src/Single_Instance_Trait.php',
         'APNMIPaymentGateway\\WC\\NMI_Blocks_Payment_Method' => __DIR__ . '/../..' . '/src/WC/NMI_Blocks_Payment_Method.php',
