@@ -72,13 +72,18 @@ class NMI_Process_Payment
             'cvv'                   => isset($config['card_data']['cvv']) ? $config['card_data']['cvv'] : '',
         ];
 
-        // Process payment based on transaction mode
+        $payment_data = apply_filters('gaincommerce_nmi_process_payment_data', $payment_data, $order, $config);
+        
+        $config = apply_filters('gaincommerce_nmi_process_payment_config', $config, $payment_data, $order);
 
+        // Process payment based on transaction mode
+        Logger::get_instance()->debug('Processing payment with data', $payment_data);
+        
         // Use the new API factory
         $factory = NMI_API_Factory::get_instance();
         
         $payment_api = $factory->create_payment_api($config);
-
+        
         $response_handler = $factory->create_response_handler();
         if ($config['transaction_mode'] === 'auth') {
             $api_response = $payment_api->process_auth($payment_data);
@@ -99,6 +104,7 @@ class NMI_Process_Payment
                 'cvv_response' => $processed_response['cvv_response'],
                 'avs_response' => $processed_response['avs_response'],
                 'response_code' => $processed_response['response_code'],
+                'customer_vault_id' => $processed_response['customer_vault_id'] ?? null,
             ];
         } else {
             return [

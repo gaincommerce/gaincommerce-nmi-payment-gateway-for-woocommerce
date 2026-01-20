@@ -67,6 +67,7 @@ class NMI_Base
         if (!empty($config)) {
             $this->configure($config);
         }
+        
     }
 
     /**
@@ -123,11 +124,14 @@ class NMI_Base
      */
     public function make_post_request(array $data, int $retry_count = 0)
     {
+        
         // Validate required fields
         $validation_error = $this->validate_request_data($data);
         if ($validation_error) {
             return $validation_error;
         }
+
+        $data = apply_filters('gaincommerce_nmi_api_request_data', $data);
 
         $endpoint = $this->get_api_endpoint();
         
@@ -226,7 +230,7 @@ class NMI_Base
 
         // Check in settings for this restricted type card.
         // Validate transaction type
-        $valid_types = ['sale', 'auth', 'capture', 'void', 'refund', 'credit', 'validate'];
+        $valid_types = ['sale', 'auth', 'capture', 'void', 'refund', 'credit', 'validate', 'generic'];
         if (!in_array($data['type'], $valid_types, true)) {
             return new WP_Error('nmi_validation_error', 'Invalid transaction type: ' . $data['type']);
         }

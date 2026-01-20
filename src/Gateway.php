@@ -307,13 +307,20 @@ class Gateway extends WC_Payment_Gateway
             }
         }
 
+        // Safely check if premium plugin's save card feature is enabled
+        $save_payment_enabled = false;
+        if (class_exists('GainCommerceNmiEnterprise\Save_Card_Settings')) {
+            $save_payment_enabled = \GainCommerceNmiEnterprise\Save_Card_Settings::is_save_card_enabled();
+        }
+
         $args = [
             'gateway_id'        => $this->id,
             'description'       => $this->description,
             'test_mode_notes'   => $test_mode_notes,
             'is_on_test_mode'   => $this->testmode,
             'use_collect_js'    => $this->use_collect_js,
-            'display_accepted_cards' => $this->display_card_type_icons()
+            'display_accepted_cards' => $this->display_card_type_icons(),
+            'save_payment_enabled' => $save_payment_enabled
         ];
 
         wc_get_template(
@@ -454,6 +461,8 @@ class Gateway extends WC_Payment_Gateway
         }
 
         $payment_token = '';
+        $use_saved_payment_method = false;
+        
         // For blocks checkout, the token is in a different place
         // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification handled earlier in the method
         if (isset($_POST['payment_method_data']['payment_token'])) {
@@ -463,6 +472,16 @@ class Gateway extends WC_Payment_Gateway
         } elseif (isset($_POST['payment_token']) && !empty($_POST['payment_token'])) {
             // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification handled earlier in the method
             $payment_token = sanitize_text_field(wp_unslash($_POST['payment_token']));
+        }
+
+        // Check if using saved payment method (blocks checkout)
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification handled earlier in the method
+        if (isset($_POST['payment_method_data']['use_save_payment_method']) && $_POST['payment_method_data']['use_save_payment_method'] == '1') {
+            $use_saved_payment_method = true;
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification handled earlier in the method
+        } elseif (isset($_POST['use_save_payment_method']) && $_POST['use_save_payment_method'] == '1') {
+            // Legacy checkout
+            $use_saved_payment_method = true;
         }
         
         $card_data = [];
@@ -485,8 +504,29 @@ class Gateway extends WC_Payment_Gateway
             'use_collect_js' => $this->use_collect_js,
             'transaction_mode' => $this->transaction_mode,
             'payment_token' => $payment_token,
-            'card_data' => $card_data
+            'card_data' => $card_data,
+            'use_save_payment_method' => $use_saved_payment_method
         ];
+
+        if (isset($_POST['save_payment_method']) && $_POST['save_payment_method'] == '1') {
+            $gateway_config['save_payment_method'] = true;
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification handled earlier in the method
+        } elseif (isset($_POST['payment_method_data']['save_payment_method']) && $_POST['payment_method_data']['save_payment_method'] == '1') {
+            // Block checkout save payment method
+            $gateway_config['save_payment_method'] = true;
+        } else {
+            $gateway_config['save_payment_method'] = false;
+        }
+
+        if (isset($_POST['save_payment_method']) && $_POST['use_save_payment_method'] == '1') {
+            $gateway_config['use_save_payment_method'] = true;
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification handled earlier in the method
+        } elseif (isset($_POST['payment_method_data']['use_save_payment_method']) && $_POST['payment_method_data']['use_save_payment_method'] == '1') {
+            // Block checkout save payment method
+            $gateway_config['use_save_payment_method'] = true;
+        } else {
+            $gateway_config['use_save_payment_method'] = false;
+        }
 
         if ($this->send_receipts) {
             $gateway_config['customer_receipt'] = true;
@@ -504,6 +544,8 @@ class Gateway extends WC_Payment_Gateway
 
             // Store transaction ID for later capture
             $order->add_meta_data(AP_NMI_WC_META_DATA_TRANSACTION_ID, $response['transaction_id']);
+
+            do_action('apnmi_after_payment_success_processed', $order, $response, $gateway_config);
 
             if ($this->transaction_mode === 'auth') {
                 // this is for auth
@@ -560,7 +602,7 @@ class Gateway extends WC_Payment_Gateway
 
                 // Sale - payment completed immediately
                 $order->payment_complete($response['transaction_id']);
-                $order->reduce_order_stock();
+                wc_reduce_stock_levels($order_id);
 
                 // Add order note
                 
@@ -603,13 +645,13 @@ class Gateway extends WC_Payment_Gateway
                     $interpret_response_code
                 ));
             }
-
-            
             
             $order->save();
 
             // Empty cart
             WC()->cart->empty_cart();
+
+            do_action('apnmi_after_payment_complete', $order, $response, $gateway_config);
 
             return [
                 'result' => 'success',
