@@ -97,23 +97,35 @@ const CreditCardForm = ({ billing, eventRegistration, emitResponse }) => {
 
                     if (response.token) {
                         console.log('AP NMI Blocks: Token generated successfully:', response.token);
-                        console.log('AP NMI Blocks: savePaymentMethod state:', savePaymentMethodRef.current);
-                        console.log('AP NMI Blocks: save_payment_method value being sent:', savePaymentMethodRef.current ? '1' : '0');
-                        promiseRef.current.resolve({
-                            type: emitResponse.responseTypes.SUCCESS,
-                            meta: {
-                                paymentMethodData: {
-                                    payment_token: response.token,
-                                    save_payment_method: savePaymentMethodRef.current ? '1' : '0',
-                                    use_save_payment_method: '0', // New card
+                        
+                        // Check if 3DS is enabled
+                        const threeDSEnabled = typeof ap_nmi_threeds_config !== 'undefined' && ap_nmi_threeds_config.enable_3ds === 'yes';
+                        
+                        if (threeDSEnabled && typeof Gateway !== 'undefined') {
+                            console.log('AP NMI Blocks: 3DS enabled, initiating authentication...');
+                            nmiBlocksHandle3DSForNewCard(response.token, promiseRef.current.resolve, promiseRef.current.reject, setError);
+                            promiseRef.current = null; // Clear ref as 3DS will handle resolution
+                        } else {
+                            // No 3DS, resolve immediately
+                            console.log('AP NMI Blocks: savePaymentMethod state:', savePaymentMethodRef.current);
+                            console.log('AP NMI Blocks: save_payment_method value being sent:', savePaymentMethodRef.current ? '1' : '0');
+                            promiseRef.current.resolve({
+                                type: emitResponse.responseTypes.SUCCESS,
+                                meta: {
+                                    paymentMethodData: {
+                                        payment_token: response.token,
+                                        save_payment_method: savePaymentMethodRef.current ? '1' : '0',
+                                        use_save_payment_method: '0', // New card
+                                    },
                                 },
-                            },
-                        });
-                        console.log('AP NMI Blocks: paymentMethodData sent:', {
-                            payment_token: response.token,
-                            save_payment_method: savePaymentMethodRef.current ? '1' : '0',
-                            use_save_payment_method: '0',
-                        });
+                            });
+                            console.log('AP NMI Blocks: paymentMethodData sent:', {
+                                payment_token: response.token,
+                                save_payment_method: savePaymentMethodRef.current ? '1' : '0',
+                                use_save_payment_method: '0',
+                            });
+                            promiseRef.current = null; // Clear ref
+                        }
                     } else {
                         console.error('AP NMI Blocks: Token generation failed.', response);
                         const errorMessage = response.error?.message || __('Invalid card details. Please check and try again.', 'gaincommerce-nmi-payment-gateway-for-woocommerce');
@@ -122,6 +134,7 @@ const CreditCardForm = ({ billing, eventRegistration, emitResponse }) => {
                             type: emitResponse.responseTypes.ERROR,
                             message: errorMessage,
                         });
+                        promiseRef.current = null; // Clear ref
                     }
                     
                     promiseRef.current = null; // Clear the ref after handling
@@ -136,9 +149,35 @@ const CreditCardForm = ({ billing, eventRegistration, emitResponse }) => {
             console.log('AP NMI Blocks: onPaymentSetup triggered.');
             setError(null); // Clear previous errors
 
-            // If using saved card, skip CollectJS and return vault flag
+            // Check if 3DS is enabled
+            const threeDSEnabled = typeof ap_nmi_threeds_config !== 'undefined' && ap_nmi_threeds_config.enable_3ds === 'yes';
+
+            // If using saved card
             if (useSavedCardRef.current && settings.has_saved_card) {
                 console.log('AP NMI Blocks: Using saved payment method.');
+                
+                // If 3DS is enabled for saved cards, authenticate first
+                if (threeDSEnabled && typeof Gateway !== 'undefined') {
+                    console.log('AP NMI Blocks: 3DS enabled for saved card, authenticating...');
+                    
+                    return new Promise((resolve, reject) => {
+                        const customerVaultId = settings.customer_vault_id;
+                        
+                        if (!customerVaultId) {
+                            const errorMessage = __('Customer vault ID not found.', 'gaincommerce-nmi-payment-gateway-for-woocommerce');
+                            setError(errorMessage);
+                            reject({
+                                type: emitResponse.responseTypes.ERROR,
+                                message: errorMessage,
+                            });
+                            return;
+                        }
+                        
+                        nmiBlocksHandle3DSForVault(customerVaultId, resolve, reject, setError);
+                    });
+                }
+                
+                // No 3DS for saved cards, return directly
                 return {
                     type: emitResponse.responseTypes.SUCCESS,
                     meta: {
@@ -192,13 +231,356 @@ const CreditCardForm = ({ billing, eventRegistration, emitResponse }) => {
                 CollectJS.startPaymentRequest();
             });
         });
+        
+        // Track current 3DS instance globally to allow unmounting
+        window.currentNmi3DSInstance = null;
+        
+        /**
+         * Helper function to safely add 3DS fields to payment data
+         * Only includes fields that are strings and not empty/null
+         * This prevents REST API type validation errors
+         */
+        window.nmiBlocksSafe3DSData = function(threeDSResponse) {
+            const data = {};
+            
+            // Only add fields if they are strings and not empty
+            if (typeof threeDSResponse.cavv === 'string' && threeDSResponse.cavv) {
+                data.cavv = threeDSResponse.cavv;
+            }
+            if (typeof threeDSResponse.xid === 'string' && threeDSResponse.xid) {
+                data.xid = threeDSResponse.xid;
+            }
+            if (typeof threeDSResponse.eci === 'string' && threeDSResponse.eci) {
+                data.eci = threeDSResponse.eci;
+            }
+            if (typeof threeDSResponse.cardHolderAuth === 'string' && threeDSResponse.cardHolderAuth) {
+                data.cardholder_auth = threeDSResponse.cardHolderAuth;
+            }
+            if (typeof threeDSResponse.threeDsVersion === 'string' && threeDSResponse.threeDsVersion) {
+                data.three_ds_version = threeDSResponse.threeDsVersion;
+            }
+            if (typeof threeDSResponse.directoryServerId === 'string' && threeDSResponse.directoryServerId) {
+                data.directory_server_id = threeDSResponse.directoryServerId;
+            }
+            if (typeof threeDSResponse.cardHolderInfo === 'string' && threeDSResponse.cardHolderInfo) {
+                data.cardholder_info = threeDSResponse.cardHolderInfo;
+            }
+            
+            console.log('AP NMI Blocks: Safe 3DS data prepared', {
+                has_cavv: !!data.cavv,
+                has_xid: !!data.xid,
+                three_ds_version: data.three_ds_version || 'none'
+            });
+            
+            return data;
+        };
+        
+        // 3DS handler for saved vault cards
+        window.nmiBlocksHandle3DSForVault = function(customerVaultId, resolve, reject, setError) {
+            try {
+                // Unmount any existing 3DS instance first
+                if (window.currentNmi3DSInstance) {
+                    console.log('AP NMI Blocks: Unmounting existing 3DS instance');
+                    try {
+                        window.currentNmi3DSInstance.unmount();
+                    } catch (e) {
+                        console.warn('AP NMI Blocks: Error unmounting 3DS instance:', e);
+                    }
+                    window.currentNmi3DSInstance = null;
+                }
+                
+                // Debug: Log Gateway.js key for saved card 3DS
+                const gatewayJsKey = ap_nmi_threeds_config.public_key;
+                console.log('AP NMI Blocks: 3DS Key for Saved Card', {
+                    gatewayjs_key: gatewayJsKey ? gatewayJsKey.substring(0, 20) + '...' : 'EMPTY',
+                    vault_id: customerVaultId
+                });
+                
+                const gateway = Gateway.create(ap_nmi_threeds_config.public_key);
+                const threeDS = gateway.get3DSecure();
+                
+                const options = {
+                    customerVaultId: customerVaultId,
+                    currency: ap_nmi_threeds_config.currency,
+                    amount: ap_nmi_threeds_config.amount
+                };
+                
+                // Add device data to prevent timeouts (per latest NMI docs)
+                Object.assign(options, nmiBlocksCollectDeviceData());
+                
+                console.log('AP NMI Blocks: 3DS options for vault:', options);
+                
+                const threeDSecureInterface = threeDS.createUI(options);
+                window.currentNmi3DSInstance = threeDSecureInterface; // Track instance
+                threeDSecureInterface.start('#threeDSMountPoint');
+                
+                threeDSecureInterface.on('challenge', function(e) {
+                    console.log('AP NMI Blocks: 3DS Challenge for saved card');
+                });
+                
+                threeDSecureInterface.on('complete', function(e) {
+                    console.log('AP NMI Blocks: 3DS complete for saved card:', e);
+                    
+                    // Use helper to safely extract only valid 3DS fields
+                    const safe3DSData = window.nmiBlocksSafe3DSData(e);
+                    
+                    resolve({
+                        type: emitResponse.responseTypes.SUCCESS,
+                        meta: {
+                            paymentMethodData: {
+                                use_save_payment_method: '1',
+                                save_payment_method: '0',
+                                ...safe3DSData,
+                            },
+                        },
+                    });
+                });
+                
+                threeDSecureInterface.on('failure', function(e) {
+                    console.error('AP NMI Blocks: 3DS failed for saved card:', e);
+                    
+                    const failureAction = ap_nmi_threeds_config['3ds_failure_action'] || 'decline';
+                    
+                    if (failureAction === 'decline') {
+                        reject({
+                            type: emitResponse.responseTypes.ERROR,
+                            message: __('Card verification failed. Please try a different payment method.', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
+                        });
+                    } else if (failureAction === 'continue_without_3ds') {
+                        resolve({
+                            type: emitResponse.responseTypes.SUCCESS,
+                            meta: {
+                                paymentMethodData: {
+                                    use_save_payment_method: '1',
+                                    save_payment_method: '0',
+                                },
+                            },
+                        });
+                    } else if (failureAction === 'continue_with_warning') {
+                        resolve({
+                            type: emitResponse.responseTypes.SUCCESS,
+                            meta: {
+                                paymentMethodData: {
+                                    use_save_payment_method: '1',
+                                    save_payment_method: '0',
+                                    threeds_warning: 'authentication_failed',
+                                },
+                            },
+                        });
+                    }
+                });
+                
+                gateway.on('error', function(e) {
+                    console.error('AP NMI Blocks: Gateway error for saved card:', e);
+                    
+                    // Check if 3DS is inactive on merchant account
+                    let errorMessage = __('Payment verification error. Please try again.', 'gaincommerce-nmi-payment-gateway-for-woocommerce');
+                    
+                    if (e.message && e.message.includes('3DSecure is inactive')) {
+                        console.error('NMI 3DS Error: 3-D Secure is not enabled on your NMI merchant account');
+                        errorMessage = __('Secure payment verification is currently unavailable. Please contact the store or try a different payment method.', 'gaincommerce-nmi-payment-gateway-for-woocommerce');
+                    }
+                    
+                    console.log('AP NMI Blocks: Calling setError for saved card with message:', errorMessage);
+                    
+                    // Display error directly in DOM
+                    const errorContainer = document.querySelector('.wc-block-components-notices');
+                    if (errorContainer) {
+                        errorContainer.innerHTML = `<div class="wc-block-components-notice-banner is-error" role="alert"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M12 3.2c-4.8 0-8.8 3.9-8.8 8.8 0 4.8 3.9 8.8 8.8 8.8 4.8 0 8.8-3.9 8.8-8.8 0-4.8-4-8.8-8.8-8.8zm0 16c-4 0-7.2-3.3-7.2-7.2C4.8 8 8 4.8 12 4.8s7.2 3.3 7.2 7.2c0 4-3.2 7.2-7.2 7.2zM11 17h2v-6h-2v6zm0-8h2V7h-2v2z"></path></svg><div class="wc-block-components-notice-banner__content">${errorMessage}</div></div>`;
+                    }
+                    
+                    // Also show an alert as fallback
+                    alert(errorMessage);
+                    
+                    setError(errorMessage);
+                    reject({
+                        type: emitResponse.responseTypes.ERROR,
+                        message: errorMessage,
+                    });
+                });
+                
+            } catch (error) {
+                console.error('AP NMI Blocks: 3DS initialization error for saved card:', error);
+                const errorMessage = __('Unable to initialize card verification. Please try again.', 'gaincommerce-nmi-payment-gateway-for-woocommerce');
+                alert(errorMessage); // Fallback alert
+                reject({
+                    type: emitResponse.responseTypes.ERROR,
+                    message: errorMessage,
+                });
+            }
+        };
+        
+        // 3DS handler for new cards
+        window.nmiBlocksHandle3DSForNewCard = function(paymentToken, resolve, reject, setError) {
+            try {
+                // Unmount any existing 3DS instance first
+                if (window.currentNmi3DSInstance) {
+                    console.log('AP NMI Blocks: Unmounting existing 3DS instance');
+                    try {
+                        window.currentNmi3DSInstance.unmount();
+                    } catch (e) {
+                        console.warn('AP NMI Blocks: Error unmounting 3DS instance:', e);
+                    }
+                    window.currentNmi3DSInstance = null;
+                }
+                
+                // Debug: Verify key consistency between CollectJS and Gateway.js
+                const collectJsKey = typeof ap_nmi_params !== 'undefined' ? ap_nmi_params.public_key : 'NOT FOUND';
+                const gatewayJsKey = ap_nmi_threeds_config.public_key;
+                const keysMatch = collectJsKey === gatewayJsKey;
+                
+                console.log('AP NMI Blocks: 3DS Key Verification for New Card', {
+                    collectjs_key: collectJsKey ? collectJsKey.substring(0, 20) + '...' : 'EMPTY',
+                    gatewayjs_key: gatewayJsKey ? gatewayJsKey.substring(0, 20) + '...' : 'EMPTY',
+                    keys_match: keysMatch ? 'YES' : 'NO - MISMATCH DETECTED!',
+                    token: paymentToken.substring(0, 20) + '...'
+                });
+                
+                if (!keysMatch) {
+                    console.error('AP NMI Blocks: KEY MISMATCH! CollectJS token generated with one key, but Gateway.js using different key. This causes "Payment Token does not exist" errors.');
+                }
+                
+                const gateway = Gateway.create(ap_nmi_threeds_config.public_key);
+                const threeDS = gateway.get3DSecure();
+                
+                const options = {
+                    paymentToken: paymentToken,
+                    currency: ap_nmi_threeds_config.currency,
+                    amount: ap_nmi_threeds_config.amount
+                };
+                
+                // Add billing data
+                if (ap_nmi_threeds_config.billing_data) {
+                    Object.assign(options, ap_nmi_threeds_config.billing_data);
+                }
+                
+                // Add device data to prevent timeouts (per latest NMI docs)
+                Object.assign(options, nmiBlocksCollectDeviceData());
+                
+                console.log('AP NMI Blocks: 3DS options for new card:', options);
+                
+                const threeDSecureInterface = threeDS.createUI(options);
+                window.currentNmi3DSInstance = threeDSecureInterface; // Track instance
+                threeDSecureInterface.start('#threeDSMountPoint');
+                
+                threeDSecureInterface.on('challenge', function(e) {
+                    console.log('AP NMI Blocks: 3DS Challenge for new card');
+                });
+                
+                threeDSecureInterface.on('complete', function(e) {
+                    console.log('AP NMI Blocks: 3DS complete for new card:', e);
+                    
+                    // Use helper to safely extract only valid 3DS fields
+                    const safe3DSData = window.nmiBlocksSafe3DSData(e);
+                    
+                    resolve({
+                        type: emitResponse.responseTypes.SUCCESS,
+                        meta: {
+                            paymentMethodData: {
+                                payment_token: paymentToken,
+                                save_payment_method: savePaymentMethodRef.current ? '1' : '0',
+                                use_save_payment_method: '0',
+                                ...safe3DSData,
+                            },
+                        },
+                    });
+                });
+                
+                threeDSecureInterface.on('failure', function(e) {
+                    console.error('AP NMI Blocks: 3DS failed for new card:', e);
+                    
+                    const failureAction = ap_nmi_threeds_config['3ds_failure_action'] || 'decline';
+                    
+                    if (failureAction === 'decline') {
+                        reject({
+                            type: emitResponse.responseTypes.ERROR,
+                            message: __('Card verification failed. Please try a different payment method.', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
+                        });
+                    } else if (failureAction === 'continue_without_3ds') {
+                        resolve({
+                            type: emitResponse.responseTypes.SUCCESS,
+                            meta: {
+                                paymentMethodData: {
+                                    payment_token: paymentToken,
+                                    save_payment_method: savePaymentMethodRef.current ? '1' : '0',
+                                    use_save_payment_method: '0',
+                                },
+                            },
+                        });
+                    } else if (failureAction === 'continue_with_warning') {
+                        resolve({
+                            type: emitResponse.responseTypes.SUCCESS,
+                            meta: {
+                                paymentMethodData: {
+                                    payment_token: paymentToken,
+                                    save_payment_method: savePaymentMethodRef.current ? '1' : '0',
+                                    use_save_payment_method: '0',
+                                    threeds_warning: 'authentication_failed',
+                                },
+                            },
+                        });
+                    }
+                });
+                
+                gateway.on('error', function(e) {
+                    console.error('AP NMI Blocks: Gateway error for new card:', e);
+                    
+                    // Check if 3DS is inactive on merchant account
+                    let errorMessage = __('Payment verification error. Please try again.', 'gaincommerce-nmi-payment-gateway-for-woocommerce');
+                    
+                    if (e.message && e.message.includes('3DSecure is inactive')) {
+                        console.error('NMI 3DS Error: 3-D Secure is not enabled on your NMI merchant account');
+                        errorMessage = __('Secure payment verification is currently unavailable. Please contact the store or try a different payment method.', 'gaincommerce-nmi-payment-gateway-for-woocommerce');
+                    }
+                    
+                    console.log('AP NMI Blocks: Calling setError for new card with message:', errorMessage);
+                    
+                    // Display error directly in DOM
+                    const errorContainer = document.querySelector('.wc-block-components-notices');
+                    if (errorContainer) {
+                        errorContainer.innerHTML = `<div class="wc-block-components-notice-banner is-error" role="alert"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M12 3.2c-4.8 0-8.8 3.9-8.8 8.8 0 4.8 3.9 8.8 8.8 8.8 4.8 0 8.8-3.9 8.8-8.8 0-4.8-4-8.8-8.8-8.8zm0 16c-4 0-7.2-3.3-7.2-7.2C4.8 8 8 4.8 12 4.8s7.2 3.3 7.2 7.2c0 4-3.2 7.2-7.2 7.2zM11 17h2v-6h-2v6zm0-8h2V7h-2v2z"></path></svg><div class="wc-block-components-notice-banner__content">${errorMessage}</div></div>`;
+                    }
+                    
+                    // Also show an alert as fallback
+                    alert(errorMessage);
+                    
+                    setError(errorMessage);
+                    reject({
+                        type: emitResponse.responseTypes.ERROR,
+                        message: errorMessage,
+                    });
+                });
+                
+            } catch (error) {
+                console.error('AP NMI Blocks: 3DS initialization error for new card:', error);
+                const errorMessage = __('Unable to initialize card verification. Please try again.', 'gaincommerce-nmi-payment-gateway-for-woocommerce');
+                alert(errorMessage); // Fallback alert
+                reject({
+                    type: emitResponse.responseTypes.ERROR,
+                    message: errorMessage,
+                });
+            }
+        };
+        
         return unsubscribe;
     }, [onPaymentSetup, fieldValidity, useSavedCard]);
 
     // Render the form
     return (
         <div className="ap-nmi-payment-form-blocks">
-            {error && <div className="woocommerce-error" role="alert">{error}</div>}
+            {error && (
+                <div className="woocommerce-error" role="alert" style={{
+                    backgroundColor: '#e2401c',
+                    color: '#fff',
+                    padding: '1em',
+                    marginBottom: '1em',
+                    borderRadius: '4px',
+                    fontSize: '14px',
+                    lineHeight: '1.5'
+                }}>
+                    {error}
+                </div>
+            )}
 
             {/* Saved Payment Method Selection */}
             {settings.has_saved_card && settings.saved_card_details && (
@@ -302,6 +684,30 @@ const CreditCardForm = ({ billing, eventRegistration, emitResponse }) => {
                     </div>
                 )}
                 {!settings.save_payment_enabled && console.log('AP NMI Blocks: save_payment_enabled is FALSE, checkbox not rendered')}
+                
+                {/* 3D Secure Mount Point */}
+                <div 
+                    id="threeDSMountPoint" 
+                    style={{ 
+                        marginTop: '15px',
+                        minHeight: '400px',
+                        maxWidth: '100%',
+                        position: 'relative'
+                    }}
+                ></div>
+                
+                {/* 3D Secure Message */}
+                <div 
+                    id="threeDSMessage" 
+                    style={{ 
+                        display: 'none',
+                        padding: '10px',
+                        background: '#f0f0f0',
+                        marginTop: '10px',
+                        borderRadius: '4px',
+                        textAlign: 'center'
+                    }}
+                ></div>
             </div>
         </div>
     );
@@ -349,6 +755,36 @@ const apNmiPaymentMethod = {
 };
 
 // Register the payment method with WooCommerce Blocks
+
+/**
+ * Collect device data for 3DS authentication in blocks checkout
+ * Per latest NMI docs, helps prevent timeouts
+ * 
+ * @returns {Object} Device data fields
+ */
+function nmiBlocksCollectDeviceData() {
+    let browserJavaEnabled = 'false';
+    
+    // window.navigator.javaEnabled() is deprecated, use try/catch
+    try {
+        if (navigator.javaEnabled && typeof navigator.javaEnabled === 'function') {
+            browserJavaEnabled = navigator.javaEnabled() ? 'true' : 'false';
+        }
+    } catch(e) {
+        browserJavaEnabled = 'false';
+    }
+    
+    return {
+        browserJavaEnabled: browserJavaEnabled,
+        browserJavascriptEnabled: 'true',
+        browserLanguage: window.navigator.language || window.navigator.userLanguage || 'en-US',
+        browserColorDepth: String(window.screen.colorDepth || '24'),
+        browserScreenHeight: String(window.screen.height || '768'),
+        browserScreenWidth: String(window.screen.width || '1024'),
+        browserTimeZone: String(new Date().getTimezoneOffset()),
+        deviceChannel: 'Browser'
+    };
+}
 console.log('AP NMI Blocks: Registering payment method...');
 registerPaymentMethod(apNmiPaymentMethod);
 console.log('AP NMI Blocks: Payment method registered successfully');
