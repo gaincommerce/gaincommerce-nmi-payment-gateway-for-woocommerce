@@ -228,10 +228,11 @@ class Gateway extends WC_Payment_Gateway
                 ],
             ],
             'public_key' => [
-                'title' => __('Live Public Key', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
+                'title' => __('Tokenization Key (Public Key)', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
                 'type' => 'text',
                 'description' => __(
-                    'Your NMI live public key for authentication.',
+                    '<strong>CollectJS Tokenization Key</strong> — found in your NMI merchant portal under <em>Settings → Security Keys → Tokenization Key</em>. '
+                    . 'This is <strong>not</strong> the API Security Key. The tokenization key is used by CollectJS to securely collect card data in the browser.',
                     'gaincommerce-nmi-payment-gateway-for-woocommerce'
                 ),
                 'default' => '',
@@ -321,6 +322,17 @@ class Gateway extends WC_Payment_Gateway
                 'default' => 'no',
                 'desc_tip' => false,
             ],
+            'enable_debug_console' => [
+                'title' => __('Debug Console', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
+                'label' => __('Enable NMI Payment Debug Console', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
+                'type' => 'checkbox',
+                'description' => __(
+                    'Shows an on-page debug console on checkout with real-time console logs and system info — useful for diagnosing Apple Pay/Google Pay on devices without dev tools access. Leave disabled for real customers.',
+                    'gaincommerce-nmi-payment-gateway-for-woocommerce'
+                ),
+                'default' => 'no',
+                'desc_tip' => false,
+            ],
         ];
     }
 
@@ -340,6 +352,9 @@ class Gateway extends WC_Payment_Gateway
             $save_payment_enabled = \GainCommerceNmiEnterprise\Save_Card_Settings::is_save_card_enabled();
         }
 
+        // Both Apple Pay and Google Pay are rendered as express buttons above all payment
+        // methods via Plugin::render_wallet_express_buttons() — nothing to render here.
+
         $args = [
             'gateway_id'        => $this->id,
             'description'       => $this->description,
@@ -347,7 +362,8 @@ class Gateway extends WC_Payment_Gateway
             'is_on_test_mode'   => $this->testmode,
             'use_collect_js'    => $this->use_collect_js,
             'display_accepted_cards' => $this->display_card_type_icons(),
-            'save_payment_enabled' => $save_payment_enabled
+            'save_payment_enabled' => $save_payment_enabled,
+            'debug_console_enabled' => $this->get_option('enable_debug_console') === 'yes'
         ];
 
         wc_get_template(
