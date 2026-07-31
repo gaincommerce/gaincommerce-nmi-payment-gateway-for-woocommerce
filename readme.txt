@@ -3,7 +3,7 @@ Contributors: allan.casilum, gaincommerce
 Tags: nmi, woocommerce, payment gateway, credit card, checkout
 Requires at least: 6.8
 Tested up to: 7.0.1
-Stable tag: 1.14.8
+Stable tag: 1.15.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Requires Plugins: woocommerce
@@ -44,7 +44,7 @@ Merchants gain essential features like Authorize Now and Capture Later, easy ref
 
 == Source Code ==
 The source code for the minified JS/CSS is available at: 
-<a href="https://github.com/apysais/gaincommerce-nmi-payment-gateway-for-woocommerce/" target="_blank">Gain Commerce NMI GitHub Repository</a>
+<a href="https://github.com/gaincommerce/gaincommerce-nmi-payment-gateway-for-woocommerce/" target="_blank">Gain Commerce NMI GitHub Repository</a>
 
 Build instructions:
 1. Clone the repository.
@@ -94,6 +94,9 @@ Visit <a href="https://www.gaincommerce.com/support" target="_blank">gaincommerc
 4. Dynamic Descriptor settings in WooCommerce (when enabled in NMI)
 
 == Changelog ==
+
+= 1.15.1 =
+* Fix issue in NMI timeout
 
 = 1.14.8 =
 * Support NMI Digital wallet payment, Google Pay and Apple Pay.

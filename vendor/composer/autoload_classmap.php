@@ -10,6 +10,7 @@ return array(
     'APNMIPaymentGateway\\API\\NMI_Base' => $baseDir . '/src/API/NMI_Base.php',
     'APNMIPaymentGateway\\API\\NMI_Payment_API' => $baseDir . '/src/API/NMI_Payment_API.php',
     'APNMIPaymentGateway\\API\\NMI_Response_Handler' => $baseDir . '/src/API/NMI_Response_Handler.php',
+    'APNMIPaymentGateway\\Checkout_Trace' => $baseDir . '/src/Checkout_Trace.php',
     'APNMIPaymentGateway\\Gateway' => $baseDir . '/src/Gateway.php',
     'APNMIPaymentGateway\\Logger' => $baseDir . '/src/Logger.php',
     'APNMIPaymentGateway\\Parse_Response_Codes' => $baseDir . '/src/Parse_Response_Codes.php',

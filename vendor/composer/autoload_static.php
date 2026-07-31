@@ -25,6 +25,7 @@ class ComposerStaticInit39cb091f5f428772a08c725476dad3b9
         'APNMIPaymentGateway\\API\\NMI_Base' => __DIR__ . '/../..' . '/src/API/NMI_Base.php',
         'APNMIPaymentGateway\\API\\NMI_Payment_API' => __DIR__ . '/../..' . '/src/API/NMI_Payment_API.php',
         'APNMIPaymentGateway\\API\\NMI_Response_Handler' => __DIR__ . '/../..' . '/src/API/NMI_Response_Handler.php',
+        'APNMIPaymentGateway\\Checkout_Trace' => __DIR__ . '/../..' . '/src/Checkout_Trace.php',
         'APNMIPaymentGateway\\Gateway' => __DIR__ . '/../..' . '/src/Gateway.php',
         'APNMIPaymentGateway\\Logger' => __DIR__ . '/../..' . '/src/Logger.php',
         'APNMIPaymentGateway\\Parse_Response_Codes' => __DIR__ . '/../..' . '/src/Parse_Response_Codes.php',
