@@ -2,8 +2,8 @@
 Contributors: allan.casilum, gaincommerce
 Tags: nmi, woocommerce, payment gateway, credit card, checkout
 Requires at least: 6.8
-Tested up to: 7.0.1
-Stable tag: 1.15.1
+Tested up to: 7.0.3
+Stable tag: 1.16.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Requires Plugins: woocommerce
@@ -88,12 +88,17 @@ No. Credit card numbers are tokenized by NMI and stored remotely in the NMI Cust
 Visit <a href="https://www.gaincommerce.com/support" target="_blank">gaincommerce.com/support</a>.
 
 == Screenshots ==
+
 1. WooCommerce Checkout Page layout
 2. Gain Commerce/NMI settings page in WooCommerce
 3. WooCommerce Order Notes displaying AVS, CVV, Confirmation, and Error codes from NMI.
 4. Dynamic Descriptor settings in WooCommerce (when enabled in NMI)
 
 == Changelog ==
+
+= 1.16.1 =
+* Fix issue on JS checkout both legacy and block.
+* Maintenance
 
 = 1.15.1 =
 * Fix issue in NMI timeout
