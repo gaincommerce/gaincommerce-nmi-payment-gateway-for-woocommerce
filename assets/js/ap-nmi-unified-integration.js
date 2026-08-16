@@ -25,6 +25,23 @@ jQuery(document).ready(function($) {
         flush: function () {}
     };
 
+    // Wallet-response detection normally comes from window.NMIWalletSupport
+    // (assets/js/nmi-wallet-support.js). That script also gates whether the
+    // Apple Pay / Google Pay fields get added to CollectJS.configure() at all —
+    // if it fails to load, the PHP-side data-field-apple-pay-selector /
+    // data-field-google-pay-selector attributes on the Collect.js script tag
+    // (see enqueue-scripts.php) still wire the buttons up. But recognizing a
+    // completed wallet payment in the tokenize callback below is a separate,
+    // simple check — inlined here so it can never be silently lost even if
+    // NMIWalletSupport is unavailable for any reason.
+    var NMI_WALLET_TOKEN_TYPES = ['applePay', 'googlePay'];
+    function nmiIsWalletResponse(response) {
+        return !!response && NMI_WALLET_TOKEN_TYPES.indexOf(response.tokenType) !== -1;
+    }
+    function nmiWalletTypeOf(response) {
+        return nmiIsWalletResponse(response) ? response.tokenType : 'unknown';
+    }
+
     /**
      * Attach the trace id to the checkout form so process_payment logs under the same
      * id as the browser entries. Idempotent.
@@ -451,11 +468,11 @@ jQuery(document).ready(function($) {
                     tokenType: response.tokenType,
                     hasToken: !!response.token,
                     cardType: response.card && response.card.type,
-                    isWallet: !!(window.NMIWalletSupport && window.NMIWalletSupport.isWalletResponse(response))
+                    isWallet: nmiIsWalletResponse(response)
                 });
 
-                if (window.NMIWalletSupport && window.NMIWalletSupport.isWalletResponse(response)) {
-                    var walletType = window.NMIWalletSupport.walletTypeOf(response);
+                if (nmiIsWalletResponse(response)) {
+                    var walletType = nmiWalletTypeOf(response);
                     console.log('NMI: Wallet token received for', walletType);
                     var $form = $('form.woocommerce-checkout');
                     $form.find('[name="payment_token"]').remove();
@@ -633,6 +650,50 @@ jQuery(document).ready(function($) {
      * CollectJS iframes. Reset the flag and reinitialize so the CC fields and
      * Google Pay express button are restored.
      */
+    /**
+     * Refresh ap_nmi_params.cart_total from the WooCommerce Store API before
+     * CollectJS reinitializes.
+     *
+     * ap_nmi_params.cart_total is only ever set once, by PHP, when the page first
+     * renders. Nothing else in this file ever reassigns it. So although
+     * 'updated_checkout' already reinitializes CollectJS below, doing that alone
+     * just rebuilds the wallet PaymentRequest with the same stale amount —
+     * Apple Pay / Google Pay kept showing the pre-adjustment total even after a
+     * coupon, shipping change, or fee updated the on-page order total correctly.
+     *
+     * The Store API's cart endpoint gives an unambiguous numeric total (with an
+     * explicit minor-unit count), so no currency-symbol/locale parsing of the
+     * rendered DOM total is needed. Always calls back — even on failure — so a
+     * transient network hiccup never blocks CollectJS from reinitializing.
+     *
+     * @param {Function} callback
+     * @return {void}
+     */
+    function nmiRefreshCartTotal(callback) {
+        if (!ap_nmi_params.store_api_cart_url) {
+            callback();
+            return;
+        }
+        $.ajax({
+            url: ap_nmi_params.store_api_cart_url,
+            method: 'GET',
+            dataType: 'json'
+        }).done(function(cart) {
+            if (cart && cart.totals && typeof cart.totals.total_price !== 'undefined') {
+                var minorUnit = typeof cart.totals.currency_minor_unit === 'number'
+                    ? cart.totals.currency_minor_unit
+                    : 2;
+                var liveTotal = (parseInt(cart.totals.total_price, 10) / Math.pow(10, minorUnit)).toFixed(2);
+                console.log('NMI: Refreshed cart total for wallet payment request:', liveTotal);
+                ap_nmi_params.cart_total = liveTotal;
+            }
+        }).fail(function(xhr) {
+            console.warn('NMI: Could not refresh cart total from Store API — wallet amount may be stale.', xhr && xhr.status);
+        }).always(function() {
+            callback();
+        });
+    }
+
     $(document.body).on('updated_checkout', function() {
         console.log('Checkout updated — reinitializing CollectJS...');
         window.nmiCollectJSConfigured = false;
@@ -651,8 +712,11 @@ jQuery(document).ready(function($) {
         }
 
         // Always reinitialize on checkout update — the Google Pay express button
-        // container is also rebuilt by the fragment refresh.
-        initializeCollectJS();
+        // container is also rebuilt by the fragment refresh. Refresh the cart
+        // total first so the wallet PaymentRequest reflects the current amount.
+        nmiRefreshCartTotal(function() {
+            initializeCollectJS();
+        });
     });
 
     /**
@@ -774,10 +838,10 @@ jQuery(document).ready(function($) {
             
             // Create 3DS interface
             const threeDSecureInterface = threeDS.createUI(options);
-            
+
             // Mount to DOM
             threeDSecureInterface.start('#threeDSMountPoint');
-            
+
             // Handle challenge event
             threeDSecureInterface.on('challenge', function(e) {
                 console.log('3DS Challenge initiated');
@@ -1112,10 +1176,10 @@ jQuery(document).ready(function($) {
                 
                 // Create 3DS interface
                 const threeDSecureInterface = threeDS.createUI(options);
-                
+
                 // Mount to DOM
                 threeDSecureInterface.start('#threeDSMountPoint');
-                
+
                 // Handle challenge event
                 threeDSecureInterface.on('challenge', function(e) {
                     console.log('3DS Challenge initiated for saved card');

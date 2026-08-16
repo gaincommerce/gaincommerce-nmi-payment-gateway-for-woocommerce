@@ -134,7 +134,7 @@ if (class_exists('GainCommerceNmiEnterprise\\User\\Meta_Save_Payment_Method_CC')
     ?>
 
     <!-- 3D Secure Mount Point -->
-    <div id="threeDSMountPoint" style="margin-top: 15px; min-height: 100px !important; max-width: 100%; position: relative;"></div>
+    <div id="threeDSMountPoint"></div>
     
     <!-- 3D Secure Message -->
     <div id="threeDSMessage" style="display: none; padding: 10px; background: #f0f0f0; margin-top: 10px; border-radius: 4px; text-align: center;"></div>

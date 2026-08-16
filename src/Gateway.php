@@ -980,20 +980,20 @@ class Gateway extends WC_Payment_Gateway
     }
 
     /**
-     * Display card type icons with restriction indicators
+     * Build the card type icons markup, with restriction indicators.
      *
-     * @return void
-     */
-    /**
-     * Display card type icons with restriction indicators
+     * Returns the HTML instead of echoing it: payment_fields() passes the
+     * result through as template data ('display_accepted_cards'), and an
+     * echo here would print at the point payment_fields() runs rather than
+     * where the template actually wants it.
      *
-     * @return void
+     * @return string
      */
-    public function display_card_type_icons(): void
+    public function display_card_type_icons(): string
     {
         $all_card_types = [
             'visa' => 'Visa',
-            'mastercard' => 'Mastercard', 
+            'mastercard' => 'Mastercard',
             'amex' => 'American Express',
             'discover' => 'Discover',
             'diners' => 'Diners Club',
@@ -1002,13 +1002,13 @@ class Gateway extends WC_Payment_Gateway
         ];
 
         $restricted_card_types = $this->get_option('restricted_card_types', []);
-        echo '<div class="ap-nmi-card-icons">';
-        
+        $html = '<div class="ap-nmi-card-icons">';
+
         foreach ($all_card_types as $card_type => $card_name) {
             $class = 'card-icon ' . $card_type;
             if (in_array($card_type, $restricted_card_types)) {
                 $class .= ' restricted';
-                
+
                 $title = sprintf(
                     // translators: 1: Card name
                     __(
@@ -1019,7 +1019,7 @@ class Gateway extends WC_Payment_Gateway
                 );
             } else {
                 $class .= ' allowed';
-                
+
                 $title = sprintf(
                     // translators: 1: Card name
                     __(
@@ -1029,19 +1029,24 @@ class Gateway extends WC_Payment_Gateway
                     $card_name
                 );
             }
-            echo '<span class="' . esc_attr($class) . '" title="' . esc_attr($title) . '"></span>';
+            $icon_url = AP_NMI_PAYMENT_GATEWAY_PLUGIN_URL . 'assets/images/cards/' . $card_type . '.jpg';
+            $html .= '<span class="' . esc_attr($class) . '" title="' . esc_attr($title) . '">';
+            $html .= '<img src="' . esc_url($icon_url) . '" alt="' . esc_attr($card_name) . '" loading="lazy" />';
+            $html .= '</span>';
         }
-        
-        echo '</div>';
-        
+
+        $html .= '</div>';
+
         if (!empty($restricted_card_types)) {
-            echo '<div class="ap-nmi-card-restrictions-info">';
-            echo esc_html__(
+            $html .= '<div class="ap-nmi-card-restrictions-info">';
+            $html .= esc_html__(
                 'Cards marked with ✕ are not accepted for payment.',
                 'gaincommerce-nmi-payment-gateway-for-woocommerce'
             );
-            echo '</div>';
+            $html .= '</div>';
         }
+
+        return $html;
     }
 
     public function get_allowed_card_types()
@@ -1082,7 +1087,8 @@ class Gateway extends WC_Payment_Gateway
             $allowed_card_types[$card_type] = [
                 'name' => $card_name,
                 'title' => esc_attr($title),
-                'status' => $status
+                'status' => $status,
+                'icon' => AP_NMI_PAYMENT_GATEWAY_PLUGIN_URL . 'assets/images/cards/' . $card_type . '.jpg'
             ];
         }
 

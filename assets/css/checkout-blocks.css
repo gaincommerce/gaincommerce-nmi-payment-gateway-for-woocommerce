@@ -154,12 +154,17 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 10px;
-    font-weight: bold;
-    color: #666;
+    overflow: hidden;
     background: #f9f9f9;
     opacity: 0.5;
     transition: opacity 0.3s ease;
+}
+
+.ap-nmi-card-icons .card-icon img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
 }
 
 .ap-nmi-card-icons .card-icon.allowed {
@@ -194,15 +199,6 @@
     border: 1px solid #e74c3c;
 }
 
-/* Specific card type icons */
-.card-icon.visa::before { content: 'VISA'; }
-.card-icon.mastercard::before { content: 'MC'; }
-.card-icon.amex::before { content: 'AMEX'; }
-.card-icon.discover::before { content: 'DISC'; }
-.card-icon.diners::before { content: 'DC'; }
-.card-icon.jcb::before { content: 'JCB'; }
-.card-icon.unionpay::before { content: 'UP'; }
-
 /* Card type detection indicator */
 .ap-nmi-card-field.detected-visa { border-left: 3px solid #1a1f71; }
 .ap-nmi-card-field.detected-mastercard { border-left: 3px solid #eb001b; }
@@ -236,6 +232,52 @@
 
 .ap-nmi-save-payment-checkbox .components-checkbox-control__input-container {
     margin-right: 8px;
+}
+
+/**
+ * 3D Secure Mount Point
+ * Reserve space only once the 3DS interface has actually mounted content
+ * (an iframe, etc.) into #threeDSMountPoint - otherwise it stays collapsed.
+ */
+#threeDSMountPoint {
+    max-width: 100%;
+    position: relative;
+    overflow: hidden;
+}
+
+#threeDSMountPoint:not(:empty) {
+    margin-top: 15px;
+    min-height: 100px !important;
+}
+
+#threeDSMountPoint iframe {
+    max-width: 100%;
+    width: 100%;
+    height: auto;
+    min-height: 100px !important;
+    border: none;
+}
+
+@media (max-width: 768px) {
+    #threeDSMountPoint:not(:empty) {
+        min-height: 350px;
+        margin-top: 10px;
+    }
+
+    #threeDSMountPoint iframe {
+        min-height: 350px;
+    }
+}
+
+@media (max-width: 480px) {
+    #threeDSMountPoint:not(:empty) {
+        min-height: 300px;
+        margin-top: 8px;
+    }
+
+    #threeDSMountPoint iframe {
+        min-height: 300px;
+    }
 }
 
 /* Responsive design for card icons */

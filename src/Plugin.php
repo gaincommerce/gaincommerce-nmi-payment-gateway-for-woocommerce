@@ -15,6 +15,7 @@ use APNMIPaymentGateway\WC\NMI_Blocks_Payment_Method;
 use APNMIPaymentGateway\WC\Blocks\NMI_Apple_Pay_Blocks;
 use APNMIPaymentGateway\WC\Blocks\NMI_Google_Pay_Blocks;
 use APNMIPaymentGateway\Settings\Digital_Wallet_Settings;
+use APNMIPaymentGateway\Settings\Processing_Fee_Settings;
 
 /**
  * Main Plugin Class
@@ -55,6 +56,9 @@ class Plugin
 
         // Initialize digital wallet settings (injects fields into CC gateway admin)
         Digital_Wallet_Settings::init();
+
+        // Optional card processing fee — only applied while this gateway is selected
+        Processing_Fee_Settings::init();
 
         // Receiver for browser checkout trace entries, mirrored into the WC log.
         \APNMIPaymentGateway\Checkout_Trace::init();

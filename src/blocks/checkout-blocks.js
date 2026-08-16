@@ -31,6 +31,21 @@ const NMITrace = window.NMITrace || {
 };
 
 /**
+ * Wallet-response detection normally comes from window.NMIWalletSupport
+ * (assets/js/nmi-wallet-support.js). That script also gates whether the
+ * Apple Pay / Google Pay fields get added to CollectJS.configure() at all —
+ * if it fails to load, the PHP-side data-field-apple-pay-selector /
+ * data-field-google-pay-selector attributes on the Collect.js script tag
+ * (see enqueue-scripts.php) still wire the buttons up. But recognizing a
+ * completed wallet payment in the tokenize callback below is a separate,
+ * simple check — inlined here so it can never be silently lost even if
+ * NMIWalletSupport is unavailable for any reason.
+ */
+const NMI_WALLET_TOKEN_TYPES = [ 'applePay', 'googlePay' ];
+const nmiIsWalletResponse = ( response ) => !! response && NMI_WALLET_TOKEN_TYPES.indexOf( response.tokenType ) !== -1;
+const nmiWalletTypeOf = ( response ) => nmiIsWalletResponse( response ) ? response.tokenType : 'unknown';
+
+/**
  * Field name carrying the trace id into process_payment, so the server entries log
  * under the same id as the browser entries.
  */
@@ -233,7 +248,7 @@ const CreditCardForm = ({ billing, eventRegistration, emitResponse }) => {
                     tokenType: response.tokenType,
                     hasToken: !!response.token,
                     cardType: response.card && response.card.type,
-                    isWallet: !!(window.NMIWalletSupport && window.NMIWalletSupport.isWalletResponse(response)),
+                    isWallet: nmiIsWalletResponse(response),
                     hasPendingOrder: !!promiseRef.current
                 });
 
@@ -251,8 +266,8 @@ const CreditCardForm = ({ billing, eventRegistration, emitResponse }) => {
                 // fields — always truthy. Testing it sent every card payment down this
                 // branch, which returns without settling promiseRef, so the order hung
                 // until the tokenization watchdog fired.
-                if (window.NMIWalletSupport && window.NMIWalletSupport.isWalletResponse(response)) {
-                    const walletType = window.NMIWalletSupport.walletTypeOf(response);
+                if (nmiIsWalletResponse(response)) {
+                    const walletType = nmiWalletTypeOf(response);
                     NMITrace.log('blocks:wallet:token', { walletType: walletType });
 
                     walletTokenRef.current = response.token;
@@ -616,7 +631,7 @@ const CreditCardForm = ({ billing, eventRegistration, emitResponse }) => {
                 const threeDSecureInterface = threeDS.createUI(options);
                 window.currentNmi3DSInstance = threeDSecureInterface; // Track instance
                 threeDSecureInterface.start('#threeDSMountPoint');
-                
+
                 threeDSecureInterface.on('challenge', function(e) {
                     console.log('AP NMI Blocks: 3DS Challenge for saved card');
                 });
@@ -765,7 +780,7 @@ const CreditCardForm = ({ billing, eventRegistration, emitResponse }) => {
                 const threeDSecureInterface = threeDS.createUI(options);
                 window.currentNmi3DSInstance = threeDSecureInterface; // Track instance
                 threeDSecureInterface.start('#threeDSMountPoint');
-                
+
                 threeDSecureInterface.on('challenge', function(e) {
                     console.log('AP NMI Blocks: 3DS Challenge for new card');
                 });
@@ -867,6 +882,36 @@ const CreditCardForm = ({ billing, eventRegistration, emitResponse }) => {
         
         return unsubscribe;
     }, [onPaymentSetup, fieldValidity, useSavedCard]);
+
+    // Keep Apple Pay / Google Pay in sync with the live cart total.
+    //
+    // The CollectJS.configure() call above runs once on mount and bakes in
+    // settings.cart_total — a snapshot PHP computed when the page first rendered.
+    // If the customer then applies a coupon, changes shipping, or a fee gets added,
+    // WooCommerce Blocks recalculates the total client-side without a full reload,
+    // but CollectJS's wallet PaymentRequest never heard about it — Apple Pay /
+    // Google Pay kept showing the original pre-adjustment amount instead of the
+    // total after taxes, shipping, discounts and fees.
+    //
+    // `billing.cartTotal` is the live, reactive total WooCommerce Blocks passes to
+    // every payment method and updates automatically as the cart changes.
+    // CollectJS.configure() deep-merges scalar options like `price` into its
+    // existing config rather than replacing it (see the runConfigure comment
+    // above), so calling it again with just the updated price is enough — it does
+    // not rebuild the card iframes or disturb anything the customer has typed.
+    useEffect(() => {
+        if (typeof CollectJS === 'undefined' || !billing || !billing.cartTotal) {
+            return;
+        }
+
+        const minorUnit = (billing.currency && typeof billing.currency.minorUnit === 'number')
+            ? billing.currency.minorUnit
+            : 2;
+        const liveTotal = (billing.cartTotal.value / Math.pow(10, minorUnit)).toFixed(2);
+
+        console.log('AP NMI Blocks: Updating wallet payment amount to', liveTotal);
+        CollectJS.configure({ price: liveTotal });
+    }, [billing]);
 
     // Render the form
     // Both wallet types require HTTPS — guard with isSecureContext before any
@@ -999,11 +1044,13 @@ const CreditCardForm = ({ billing, eventRegistration, emitResponse }) => {
                 <div className="ap-nni-card-icons-container">
                     <div className="ap-nmi-card-icons">
                         {settings.allowed_card_types && Object.entries(settings.allowed_card_types).map(([cardType, cardData]) => (
-                            <span 
-                                key={cardType} 
+                            <span
+                                key={cardType}
                                 className={`card-icon ${cardType} ${cardData.status}`}
                                 title={cardData.title}
-                            ></span>
+                            >
+                                <img src={cardData.icon} alt={cardData.name} loading="lazy" />
+                            </span>
                         ))}
                         
                     </div>
@@ -1067,12 +1114,11 @@ const CreditCardForm = ({ billing, eventRegistration, emitResponse }) => {
                 )}
                 {!settings.save_payment_enabled && console.log('AP NMI Blocks: save_payment_enabled is FALSE, checkbox not rendered')}
                 
-                {/* 3D Secure Mount Point */}
-                <div 
-                    id="threeDSMountPoint" 
-                    style={{ 
-                        marginTop: '15px',
-                        minHeight: '100px',
+                {/* 3D Secure Mount Point - space is reserved by CSS (#threeDSMountPoint:not(:empty))
+                    only once the 3DS interface actually mounts content into it */}
+                <div
+                    id="threeDSMountPoint"
+                    style={{
                         maxWidth: '100%',
                         position: 'relative'
                     }}

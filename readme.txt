@@ -3,7 +3,7 @@ Contributors: allan.casilum, gaincommerce
 Tags: nmi, woocommerce, payment gateway, credit card, checkout
 Requires at least: 6.8
 Tested up to: 7.0.3
-Stable tag: 1.16.2
+Stable tag: 1.16.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Requires Plugins: woocommerce
@@ -95,6 +95,13 @@ Visit <a href="https://www.gaincommerce.com/support" target="_blank">gaincommerc
 4. Dynamic Descriptor settings in WooCommerce (when enabled in NMI)
 
 == Changelog ==
+
+= 1.16.3 =
+* Fix extra blank space shown on checkout below the saved payment method option.
+* Fix card type icons to display as real card logos instead of text placeholders.
+* Fix Apple Pay / Google Pay showing the original cart total after a coupon, shipping change, or fee updated the order total.
+* Add optional card processing fee (percentage-based surcharge) for card payments, configurable in gateway settings.
+* Improve Apple Pay / Google Pay reliability so wallet payments are still recognized correctly even if a supporting script fails to load.
 
 = 1.16.2 =
 * Updated with WordPress Latest Version

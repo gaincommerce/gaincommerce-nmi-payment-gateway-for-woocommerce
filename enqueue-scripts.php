@@ -125,6 +125,10 @@ add_action('wp_enqueue_scripts', function(){
 			'country'             => strtoupper( substr( get_option( 'woocommerce_default_country', 'US' ), 0, 2 ) ),
 			'currency'            => get_woocommerce_currency(),
 			'cart_total'          => WC()->cart ? number_format( (float) WC()->cart->get_total( 'edit' ), 2, '.', '' ) : '0.00',
+			// Lets JS re-fetch the live total (coupons/shipping/fees) on 'updated_checkout'
+			// instead of being stuck with the snapshot above from initial page load — see
+			// nmiRefreshCartTotal() in ap-nmi-unified-integration.js.
+			'store_api_cart_url'  => rest_url( 'wc/store/v1/cart' ),
 		]
 	);
 
@@ -162,9 +166,9 @@ add_filter('script_loader_tag', function($tag, $handle) {
 	// the Collect.js script tag so CollectJS can build the PaymentRequest.
 	$apple_pay_enabled = class_exists('APNMIPaymentGateway\Settings\Digital_Wallet_Settings')
 		&& \APNMIPaymentGateway\Settings\Digital_Wallet_Settings::is_apple_pay_enabled();
-	$wallets_enabled = $apple_pay_enabled
-		|| ( class_exists('APNMIPaymentGateway\Settings\Digital_Wallet_Settings')
-		  && \APNMIPaymentGateway\Settings\Digital_Wallet_Settings::is_google_pay_enabled() );
+	$google_pay_enabled = class_exists('APNMIPaymentGateway\Settings\Digital_Wallet_Settings')
+		&& \APNMIPaymentGateway\Settings\Digital_Wallet_Settings::is_google_pay_enabled();
+	$wallets_enabled = $apple_pay_enabled || $google_pay_enabled;
 
 	// Both wallets require a secure context. Emitting the wallet attributes over plain
 	// HTTP makes CollectJS build wallet fields that can only fail: Google Pay's
@@ -194,6 +198,22 @@ add_filter('script_loader_tag', function($tag, $handle) {
 				? '#nmi-apple-pay-button-blocks'
 				: '#nmi-apple-pay-express';
 			$extra_attrs .= ' data-field-apple-pay-selector="' . esc_attr($apple_pay_selector) . '"';
+		}
+
+		// Same fallback path for Google Pay, and for the same reason: the JS-side
+		// CollectJS.configure({fields:{googlePay:{selector}}}) call only fires once
+		// window.NMIWalletSupport.canUseGooglePay() passes, which depends on
+		// assets/js/nmi-wallet-support.js actually loading. If that script is ever
+		// blocked (host-level WAF, ad blocker, etc.) Google Pay silently never
+		// configures. This data attribute is read by Config.js directly as the
+		// default selector, so it wires up Google Pay independent of that script.
+		// configure() still overrides it when the script does load, so both paths
+		// agree on the same selector.
+		if ( $google_pay_enabled ) {
+			$google_pay_selector = has_block('woocommerce/checkout')
+				? '#nmi-google-pay-button-blocks'
+				: '#nmi-google-pay-express';
+			$extra_attrs .= ' data-field-google-pay-selector="' . esc_attr($google_pay_selector) . '"';
 		}
 
 		$tag = str_replace(

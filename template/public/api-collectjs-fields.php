@@ -4,7 +4,7 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 $display_accepted_cards = isset($args['display_accepted_cards']) ? $args['display_accepted_cards'] : '';
 ?>
 <div>
-    <?php echo esc_html($display_accepted_cards); ?>
+    <?php echo wp_kses_post($display_accepted_cards); ?>
 </div>
 <div class="ap-nmi-collectjs-container">
     <div class="ap-nmi-fields-loader">

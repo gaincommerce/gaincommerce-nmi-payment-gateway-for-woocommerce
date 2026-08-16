@@ -116,12 +116,17 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 10px;
-    font-weight: bold;
-    color: #666;
+    overflow: hidden;
     background: #f9f9f9;
     opacity: 0.5;
     transition: opacity 0.3s ease;
+}
+
+.ap-nmi-card-icons .card-icon img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
 }
 
 .ap-nmi-card-icons .card-icon.allowed {
@@ -155,15 +160,6 @@
     justify-content: center;
     border: 1px solid #e74c3c;
 }
-
-/* Specific card type icons */
-.card-icon.visa::before { content: 'VISA'; }
-.card-icon.mastercard::before { content: 'MC'; }
-.card-icon.amex::before { content: 'AMEX'; }
-.card-icon.discover::before { content: 'DISC'; }
-.card-icon.diners::before { content: 'DC'; }
-.card-icon.jcb::before { content: 'JCB'; }
-.card-icon.unionpay::before { content: 'UP'; }
 
 /* Card type detection indicator */
 .ap-nmi-card-field.detected-visa { border-left: 3px solid #1a1f71; }
@@ -211,11 +207,15 @@
  */
 
 #threeDSMountPoint {
-    margin-top: 15px;
-    min-height: 100px !important;
     max-width: 100%;
     position: relative;
     overflow: hidden;
+}
+
+/* Reserve space only once the 3DS interface has actually mounted content (an iframe, etc.) */
+#threeDSMountPoint:not(:empty) {
+    margin-top: 15px;
+    min-height: 100px !important;
 }
 
 #threeDSMountPoint iframe {
@@ -240,15 +240,15 @@
 
 /* Mobile responsive adjustments */
 @media (max-width: 768px) {
-    #threeDSMountPoint {
+    #threeDSMountPoint:not(:empty) {
         min-height: 350px;
         margin-top: 10px;
     }
-    
+
     #threeDSMountPoint iframe {
         min-height: 350px;
     }
-    
+
     #threeDSMessage {
         padding: 8px 12px;
         font-size: 13px;
@@ -256,15 +256,15 @@
 }
 
 @media (max-width: 480px) {
-    #threeDSMountPoint {
+    #threeDSMountPoint:not(:empty) {
         min-height: 300px;
         margin-top: 8px;
     }
-    
+
     #threeDSMountPoint iframe {
         min-height: 300px;
     }
-    
+
     #threeDSMessage {
         padding: 6px 10px;
         font-size: 12px;
