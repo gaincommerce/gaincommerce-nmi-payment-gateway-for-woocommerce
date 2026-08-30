@@ -37,9 +37,7 @@ class Digital_Wallet_Settings
             'title'       => __( 'Digital Wallets', 'gaincommerce-nmi-payment-gateway-for-woocommerce' ),
             'type'        => 'title',
             'description' => __(
-                'Enable Apple Pay and Google Pay on the checkout page. '
-                . 'Both wallets use your existing NMI public/private keys above. '
-                . 'Wallet tokens are already device-authenticated and bypass 3-D Secure.',
+                'Enable Apple Pay and Google Pay on the checkout page. Both wallets use your existing NMI public/private keys above. Wallet tokens are already device-authenticated and bypass 3-D Secure.',
                 'gaincommerce-nmi-payment-gateway-for-woocommerce'
             ),
         ];
@@ -52,9 +50,7 @@ class Digital_Wallet_Settings
             'label'       => __( 'Enable Apple Pay', 'gaincommerce-nmi-payment-gateway-for-woocommerce' ),
             'default'     => 'no',
             'description' => __(
-                'Show an Apple Pay button on the checkout page. '
-                . 'Requires HTTPS and your domain added to the NMI Merchant Portal Apple Pay settings. '
-                . 'Only visible in Safari on Apple devices.',
+                'Show an Apple Pay button on the checkout page. Requires HTTPS and your domain added to the NMI Merchant Portal Apple Pay settings. Only visible in Safari on Apple devices.',
                 'gaincommerce-nmi-payment-gateway-for-woocommerce'
             ),
             'desc_tip'    => false,
@@ -64,9 +60,7 @@ class Digital_Wallet_Settings
             'title'       => __( 'Apple Merchant ID (Optional)', 'gaincommerce-nmi-payment-gateway-for-woocommerce' ),
             'type'        => 'text',
             'description' => __(
-                'Optional. Your Apple Merchant ID (e.g. <code>merchant.com.yoursite</code>). '
-                . 'NMI handles the Apple Pay merchant session automatically via Collect.js — '
-                . 'this field is not required for Apple Pay to work.',
+                'Optional. Your Apple Merchant ID (e.g. <code>merchant.com.yoursite</code>). NMI handles the Apple Pay merchant session automatically via Collect.js — this field is not required for Apple Pay to work.',
                 'gaincommerce-nmi-payment-gateway-for-woocommerce'
             ),
             'default'     => '',
@@ -81,8 +75,7 @@ class Digital_Wallet_Settings
             'label'       => __( 'Enable Google Pay', 'gaincommerce-nmi-payment-gateway-for-woocommerce' ),
             'default'     => 'no',
             'description' => __(
-                'Show a Google Pay button on the checkout page. '
-                . 'Requires a Google Merchant ID and your NMI account enabled for Google Pay.',
+                'Show a Google Pay button on the checkout page. Requires a Google Merchant ID and your NMI account enabled for Google Pay.',
                 'gaincommerce-nmi-payment-gateway-for-woocommerce'
             ),
             'desc_tip'    => false,

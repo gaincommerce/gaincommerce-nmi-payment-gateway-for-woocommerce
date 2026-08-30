@@ -1,11 +1,8 @@
 <?php
 /**
- * Main Plugin Class
+ * Main plugin class: wires up the gateway, its settings, and WooCommerce Blocks support.
  *
  * @package APNMIPaymentGateway
- * @author Gain Commerce
- * @license GPL-2.0-or-later
- * @link https://www.gaincommerce.com/
  */
 
 namespace APNMIPaymentGateway;
@@ -16,58 +13,31 @@ use APNMIPaymentGateway\WC\Blocks\NMI_Apple_Pay_Blocks;
 use APNMIPaymentGateway\WC\Blocks\NMI_Google_Pay_Blocks;
 use APNMIPaymentGateway\Settings\Digital_Wallet_Settings;
 use APNMIPaymentGateway\Settings\Processing_Fee_Settings;
+use APNMIPaymentGateway\Security\Bulletproof_Security_Whitelist;
 
-/**
- * Main Plugin Class
- *
- * Handles the initialization and management of the AP NMI Payment Gateway plugin.
- */
 class Plugin
 {
     use Single_Instance_Trait;
-    
-    /**
-     * Payment gateway instance
-     *
-     * @var Gateway|null
-     */
+
     private $_gateway = null;
 
-    /**
-     * Private constructor to prevent direct instantiation
-     */
     private function __construct()
     {
         $this->init();
     }
 
-    /**
-     * Initialize the plugin
-     *
-     * @return void
-     */
     private function init(): void
     {
-        // Add the gateway to WooCommerce
         add_filter('woocommerce_payment_gateways', [$this, 'add_gateway']);
-
-        // Initialize gateway settings
         add_action('init', [$this, 'init_gateway']);
 
-        // Initialize digital wallet settings (injects fields into CC gateway admin)
         Digital_Wallet_Settings::init();
-
-        // Optional card processing fee — only applied while this gateway is selected
         Processing_Fee_Settings::init();
 
         // Receiver for browser checkout trace entries, mirrored into the WC log.
         \APNMIPaymentGateway\Checkout_Trace::init();
 
-        // Initialize WooCommerce Blocks integration
         add_action('woocommerce_blocks_loaded', [$this, 'init_blocks_support']);
-
-        // Ensure gateway is marked as blocks compatible
-        //add_filter('woocommerce_payment_gateway_supports', [$this, 'gateway_supports_blocks'], 10, 3);
 
         // Render Apple Pay + Google Pay express buttons above payment methods on classic checkout.
         // Two hooks cover different WooCommerce theme templates:
@@ -77,22 +47,22 @@ class Plugin
         add_action('woocommerce_review_order_before_payment', [$this, 'render_wallet_express_buttons']);
         add_action('woocommerce_before_checkout_form', [$this, 'render_wallet_express_buttons'], 5);
 
-        // Load plugin text domain
         add_action('init', [$this, 'load_textdomain']);
 
-        // Add plugin action links
+        // Self-heal the BulletProof Security Pro whitelist (see
+        // maybe_whitelist_scripts() for why). Activation already does this
+        // once; this catches the case where BPS Pro later regenerates its
+        // .htaccess from its own settings and drops the entries again.
+        // Throttled to at most once a day so it's not a filesystem read on
+        // every admin page load.
+        add_action('admin_init', [$this, 'maybe_reheal_bps_whitelist']);
+
         add_filter(
             'plugin_action_links_' . AP_NMI_PAYMENT_GATEWAY_PLUGIN_BASENAME,
             [$this, 'add_action_links']
         );
     }
 
-    /**
-     * Add the gateway to WooCommerce
-     *
-     * @param array $gateways List of payment gateways.
-     * @return array
-     */
     public function add_gateway(array $gateways): array
     {
         $gateways[] = Gateway::class;
@@ -100,10 +70,26 @@ class Plugin
     }
 
     /**
-     * Initialize the payment gateway
+     * Re-check the BulletProof Security Pro whitelist at most once a day.
+     *
+     * Bulletproof_Security_Whitelist::maybe_whitelist_scripts() is cheap and
+     * idempotent, but there's no reason to read wp-content/plugins/.htaccess
+     * on every single admin page load, so this throttles it with a
+     * transient. Only ever runs in wp-admin, never on the frontend.
      *
      * @return void
      */
+    public function maybe_reheal_bps_whitelist(): void
+    {
+        if (get_transient('apnmi_bps_whitelist_checked')) {
+            return;
+        }
+
+        Bulletproof_Security_Whitelist::maybe_whitelist_scripts();
+
+        set_transient('apnmi_bps_whitelist_checked', 1, DAY_IN_SECONDS);
+    }
+
     public function init_gateway(): void
     {
         if (class_exists('WC_Payment_Gateway')) {
@@ -111,11 +97,6 @@ class Plugin
         }
     }
 
-    /**
-     * Initialize WooCommerce Blocks support
-     *
-     * @return void
-     */
     /**
      * Render Apple Pay + Google Pay express button containers above the payment
      * methods list on classic checkout. CollectJS injects the actual buttons on
@@ -186,14 +167,6 @@ class Plugin
         }
     }
 
-    /**
-     * Filter to ensure gateway supports blocks
-     *
-     * @param bool   $is_supported Whether the feature is supported.
-     * @param string $feature      The feature being checked.
-     * @param object $gateway      The payment gateway instance.
-     * @return bool
-     */
     public function gateway_supports_blocks($is_supported, $feature, $gateway)
     {
         if ($feature === 'blocks' && $gateway->id === AP_NMI_WC_GATEWAY_ID) {
@@ -202,26 +175,12 @@ class Plugin
         return $is_supported;
     }
 
-    /**
-     * Load plugin text domain for translations
-     *
-     * @return void
-     */
     public function load_textdomain(): void
     {
-        // load_plugin_textdomain(
-        //     'gaincommerce-nmi-payment-gateway-for-woocommerce',
-        //     false,
-        //     dirname(AP_NMI_PAYMENT_GATEWAY_PLUGIN_BASENAME) . '/languages'
-        // );
+        // No-op: WordPress 4.6+ auto-loads translations from wordpress.org for
+        // plugins hosted there, so a manual load_plugin_textdomain() call isn't needed.
     }
 
-    /**
-     * Add plugin action links
-     *
-     * @param array $links Existing action links.
-     * @return array
-     */
     public function add_action_links(array $links): array
     {
         $settingsLink = sprintf(
@@ -235,11 +194,6 @@ class Plugin
         return $links;
     }
 
-    /**
-     * Get the gateway instance
-     *
-     * @return Gateway|null
-     */
     public function get_gateway(): ?Gateway
     {
         return $this->_gateway;

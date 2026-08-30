@@ -1,13 +1,9 @@
 <?php
 /**
- * This will log and interpret the return API AVS/CVV code.
+ * Interprets NMI's AVS/CVV/response codes into human-readable text for order notes.
  */
 namespace APNMIPaymentGateway;
 
-/**
- * Convert the code of AVS and CVV and add to order note
- * 
- */
 class Parse_Response_Codes
 {
     public static function avs_response($avs)

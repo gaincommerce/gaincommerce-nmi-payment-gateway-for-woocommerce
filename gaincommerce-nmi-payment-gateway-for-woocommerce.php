@@ -2,9 +2,9 @@
 /**
  * Plugin Name: Gain Commerce NMI Payment Gateway for WooCommerce
  * Description: WooCommerce payment gateway using NMI. Compatible with WooCommerce 8+ (HPOS only) and WordPress 6.8.*
- * Version: 1.16.3
+ * Version: 1.16.4
  * Requires at least: 6.8
- * Tested up to: 7.0.3
+ * Tested up to: 7.1
  * Requires PHP: 7.4
  * Requires Plugins: woocommerce
  * Author: gaincommerce
@@ -23,7 +23,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Define plugin constants
-define('AP_NMI_PAYMENT_GATEWAY_VERSION', '1.16.3');
+define('AP_NMI_PAYMENT_GATEWAY_VERSION', '1.16.4');
 define('AP_NMI_PAYMENT_GATEWAY_PLUGIN_FILE', __FILE__);
 define('AP_NMI_PAYMENT_GATEWAY_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('AP_NMI_PAYMENT_GATEWAY_PLUGIN_URL', plugin_dir_url(__FILE__));
@@ -35,20 +35,15 @@ define('AP_NMI_WC_META_DATA_AUTH_AMOUNT', '_gaincommerce_nmi_auth_amount');
 define('AP_NMI_WC_META_DATA_TRANSACTION_MODE', '_gaincommerce_nmi_transaction_mode');
 define('AP_NMI_WC_GATEWAY_ID', 'gaincommerce_nmi');
 define('AP_NMI_WC_GATEWAY_SETTINGS_ID', 'woocommerce_' . AP_NMI_WC_GATEWAY_ID . '_settings');
-/**
- * The code that runs during plugin activation.
- * This action is documented in includes/class-ac-web-app-activator.php
- */
 function apnmi_activate() {
-
+	// Whitelist plugin scripts with BulletProof Security Pro, if active.
+	if ( class_exists( 'APNMIPaymentGateway\\Security\\Bulletproof_Security_Whitelist' ) ) {
+		\APNMIPaymentGateway\Security\Bulletproof_Security_Whitelist::maybe_whitelist_scripts();
+	}
 }
 
-/**
- * The code that runs during plugin deactivation.
- * This action is documented in includes/class-ac-web-app-deactivator.php
- */
 function apnmi_deactivate() {
-	
+
 }
 
 register_activation_hook( __FILE__, 'apnmi_activate' );
@@ -64,8 +59,7 @@ require_once plugin_dir_path( __FILE__ ) . 'define.php';
 require_once plugin_dir_path( __FILE__ ) . 'enqueue-scripts.php'; // Load the script enqueue file
 
 function apnmi_get_plugin_details(){
-	// Check if get_plugins() function exists. This is required on the front end of the
-	// site, since it is in a file that is normally only loaded in the admin.
+	// get_plugins() is admin-only; load it manually if not already available.
 	if ( ! function_exists( 'get_plugins' ) ) {
 		require_once ABSPATH . 'wp-admin/includes/plugin.php';
 	}
@@ -103,17 +97,8 @@ function apnmi_get_plugin_dir_url(): string {
 }
 
 /**
- * Is the current request a secure context, as far as the browser is concerned?
- *
- * Apple Pay and Google Pay both need one — the Payment Request API does not exist
- * over plain HTTP — so this gates the wallet attributes on the Collect.js tag and the
- * Permissions-Policy header.
- *
- * is_ssl() inspects the connection PHP actually received, so it returns false on hosts
- * that terminate TLS at a load balancer or CDN and forward over HTTP. On those sites
- * the shopper is on HTTPS but wallets would silently disappear. The filter is the opt
- * in: such a site can return true after validating its own proxy headers. Trusting
- * HTTP_X_FORWARDED_PROTO here by default would let any client spoof it.
+ * Whether the current request is HTTPS. Needed for Apple Pay / Google Pay.
+ * Filterable for sites behind a proxy where is_ssl() alone returns false.
  *
  * @return bool
  */
@@ -121,7 +106,7 @@ function apnmi_is_secure_request(): bool {
 	return (bool) apply_filters( 'apnmi_is_secure_request', is_ssl() );
 }
 
-function run_apnmi()
+function apnmi_run()
 {
 	// Check if WooCommerce is active
     if (!class_exists('WooCommerce')) {
@@ -148,4 +133,4 @@ function run_apnmi()
 	});
 }
 
-add_action('plugins_loaded', 'run_apnmi');
+add_action('plugins_loaded', 'apnmi_run');

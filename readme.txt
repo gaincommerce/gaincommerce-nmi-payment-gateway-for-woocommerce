@@ -1,9 +1,9 @@
 === Gain Commerce NMI Payment Gateway for WooCommerce ===
-Contributors: allan.casilum, gaincommerce
+Contributors: gaincommerce, allan.casilum, forkanhossain
 Tags: nmi, woocommerce, payment gateway, credit card, checkout
 Requires at least: 6.8
-Tested up to: 7.0.3
-Stable tag: 1.16.3
+Tested up to: 7.1
+Stable tag: 1.16.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Requires Plugins: woocommerce
@@ -95,6 +95,14 @@ Visit <a href="https://www.gaincommerce.com/support" target="_blank">gaincommerc
 4. Dynamic Descriptor settings in WooCommerce (when enabled in NMI)
 
 == Changelog ==
+
+= 1.16.4 =
+* Change card processing fee setting to a dropdown: No Processing Fee, Percentage Fee, or Flat Rate Fee.
+* Add flat rate processing fee option, in addition to the existing percentage-based fee.
+* Add live card-type highlighting at checkout: as the customer types their card number, the accepted-card icons narrow down to the matching brand.
+* Improve the Restrict Card Types setting to use a proper multi-select picker with clear "click to remove" tags, and clarify that leaving it empty accepts all card types.
+* Fix card processing fee not being applied on the WooCommerce Checkout Block (it previously only appeared on the classic checkout).
+* Fix new card entry occasionally resetting mid-checkout on the Checkout Block, caused by the Apple Pay / Google Pay amount sync re-initializing the card fields more often than necessary.
 
 = 1.16.3 =
 * Fix extra blank space shown on checkout below the saved payment method option.

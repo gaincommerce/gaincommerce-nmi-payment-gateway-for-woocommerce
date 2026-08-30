@@ -1,12 +1,6 @@
 <?php
 if ( ! defined( 'ABSPATH' ) ) exit;
 
-/**
- * Summary of apnmi_locate_template
- * 
- * @param mixed $file_path
- * @return bool|string
- */
 function apnmi_locate_template($file_path)
 {
     $template = apnmi_get_plugin_dir() . 'template/' . $file_path;
@@ -18,13 +12,6 @@ function apnmi_locate_template($file_path)
     return false;
 }
 
-/**
- * Summary of apnmi_inc_template
- * @param mixed $template_file
- * @param mixed $args
- * @param mixed $load_once
- * @return void
- */
 function apnmi_inc_template($template_file, $args = [], $load_once = true)
 {
     $get_template = apnmi_locate_template($template_file);
@@ -42,15 +29,6 @@ function apnmi_inc_template($template_file, $args = [], $load_once = true)
     }
 }
 
-/**
- * Summary of apnmi_render_admin_template
- * Include the admin template file
- * 
- * @param mixed $template_file
- * @param mixed $args
- * @param mixed $load_once
- * @return void
- */
 function apnmi_render_admin_template($template_file, $args = [], $load_once = true)
 {
     $get_template = apnmi_locate_template('admin/' . $template_file);
@@ -60,14 +38,6 @@ function apnmi_render_admin_template($template_file, $args = [], $load_once = tr
     }
 }
 
-/**
- * Render the public template file
- *
- * @param mixed $template_file
- * @param mixed $args
- * @param mixed $load_once
- * @return void
- */
 function apnmi_render_public_template($template_file, $args = [], $load_once = true)
 {
     $get_template = apnmi_locate_template('public/' . $template_file);
@@ -77,13 +47,17 @@ function apnmi_render_public_template($template_file, $args = [], $load_once = t
     }
 }
 
+// Opt-in developer debug helper (like Laravel's dd()) — never called anywhere in
+// the plugin itself; it only runs if a developer adds a call to it manually while
+// debugging locally.
+// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_print_r
 function apnmi_dd($data =[], $label ='', $exit = false)
 {
     echo '<pre>';
     if($label) {
         echo '<strong>' . esc_html($label) . ':</strong> ';
     }
-    print_r($data);
+    print_r($data); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_print_r -- intentional debug helper, see note above.
     echo '</pre>';
     if($exit){
         exit;

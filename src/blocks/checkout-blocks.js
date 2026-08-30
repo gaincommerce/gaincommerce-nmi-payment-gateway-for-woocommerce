@@ -31,6 +31,20 @@ const NMITrace = window.NMITrace || {
 };
 
 /**
+ * The card brand CollectJS's own tokenization response reported for the card
+ * currently being submitted (e.g. 'visa', 'amex'). Captured here, at module scope,
+ * so window.nmiBlocksHandle3DSForNewCard — defined below, outside the payment
+ * method component — can attach it to paymentMethodData too. The server has no
+ * other way to know the brand for a tokenized card (it never sees the raw
+ * digits), so this is what lets process_payment() enforce "Restrict Card Types"
+ * instead of relying solely on this same check in the browser, which a modified
+ * or replayed request could skip.
+ *
+ * @type {string}
+ */
+let nmiDetectedCardType = '';
+
+/**
  * Wallet-response detection normally comes from window.NMIWalletSupport
  * (assets/js/nmi-wallet-support.js). That script also gates whether the
  * Apple Pay / Google Pay fields get added to CollectJS.configure() at all —
@@ -44,6 +58,124 @@ const NMITrace = window.NMITrace || {
 const NMI_WALLET_TOKEN_TYPES = [ 'applePay', 'googlePay' ];
 const nmiIsWalletResponse = ( response ) => !! response && NMI_WALLET_TOKEN_TYPES.indexOf( response.tokenType ) !== -1;
 const nmiWalletTypeOf = ( response ) => nmiIsWalletResponse( response ) ? response.tokenType : 'unknown';
+
+/**
+ * Highlights the accepted-card icon row to reflect the brand Collect.js's BIN
+ * lookup detected for the digits typed into the ccnumber iframe so far (see the
+ * lookUpCallback passed to CollectJS.configure() below), fading out every other
+ * icon. Passing an empty/unknown type clears back to the plain "all accepted
+ * cards shown" state the row starts in — used once the card number field empties.
+ *
+ * Card number itself never reaches this page (Collect.js hosts it in a secure
+ * iframe for PCI reasons), so BIN detection — and this highlight — can only ever
+ * happen through Collect.js's own callbacks, never by reading the field directly.
+ *
+ * @param {string} cardType Brand key from Collect.js (e.g. 'visa'), or '' to reset.
+ * @return {void}
+ */
+const nmiHighlightCardIcon = ( cardType ) => {
+    const safeType = ( typeof cardType === 'string' && /^[a-z0-9_-]+$/i.test( cardType ) ) ? cardType : '';
+    document.querySelectorAll( '.ap-nmi-card-icons' ).forEach( ( container ) => {
+        container.querySelectorAll( '.card-icon' ).forEach( ( icon ) => icon.classList.remove( 'active' ) );
+        if ( safeType ) {
+            container.classList.add( 'has-active' );
+            const match = container.querySelector( '.card-icon.' + safeType );
+            if ( match ) {
+                match.classList.add( 'active' );
+            }
+        } else {
+            container.classList.remove( 'has-active' );
+        }
+    } );
+};
+
+/**
+ * Keeps Processing_Fee_Settings::BLOCKS_SESSION_KEY (PHP) in sync with whichever
+ * payment method is actually selected in the Checkout block, live, as the shopper
+ * switches between them — before the order is placed.
+ *
+ * woocommerce_cart_calculate_fees (and the Order Summary total it drives) needs to
+ * know the selected gateway to decide whether to add the processing fee. Classic
+ * checkout gets that for free via WC_AJAX::update_order_review(), which stores
+ * $_POST['payment_method'] into the session on every totals refresh. The Checkout
+ * block has no equivalent — payment method selection is pure client-side React
+ * state, only ever sent to the server in the final place-order request, by which
+ * point the Order Summary the shopper was looking at has already rendered without
+ * the fee. Pushing every change through the Store API's extension mechanism here
+ * is what lets the PHP side (Processing_Fee_Settings::register_store_api_callback)
+ * see it in time.
+ *
+ * Requires the 'wp-hooks' and 'wc-blocks-checkout' script dependencies registered
+ * in NMI_Blocks_Payment_Method::get_payment_method_script_handles().
+ *
+ * extensionCartUpdate() triggers a cart totals recalculation, and if the Checkout
+ * block re-confirms the active payment method as part of processing that same
+ * recalculation — even when it hasn't actually changed — this listener would fire
+ * again, push again, recalculate again, forever: a self-triggered loop of cart
+ * updates that never lets the card iframe settle (it looks like the card area
+ * "just keeps refreshing" and never accepts typed input). nmiPushPaymentMethod
+ * only ever calls extensionCartUpdate when the value actually changed from what
+ * was last sent, which breaks that loop regardless of what's re-triggering it.
+ */
+let nmiLastPushedPaymentMethod = null;
+function nmiPushPaymentMethod( value ) {
+    if ( ! window.wc || ! window.wc.blocksCheckout || value === nmiLastPushedPaymentMethod ) {
+        return;
+    }
+    nmiLastPushedPaymentMethod = value;
+    window.wc.blocksCheckout.extensionCartUpdate( {
+        namespace: 'gaincommerce-nmi-processing-fee',
+        data: { payment_method: value },
+    } );
+}
+
+if ( window.wp && window.wp.hooks && window.wc && window.wc.blocksCheckout ) {
+    window.wp.hooks.addAction(
+        'experimental__woocommerce_blocks-checkout-set-active-payment-method',
+        'gaincommerce-nmi-processing-fee',
+        ( paymentMethod ) => {
+            nmiPushPaymentMethod( paymentMethod && paymentMethod.value );
+        }
+    );
+}
+
+/**
+ * Covers the gap the listener above can't: when this gateway is already the
+ * default-active payment method on page load, the shopper never fires the
+ * "set active payment method" event at all — they just leave it selected and pay.
+ * That leaves BLOCKS_SESSION_KEY (PHP) unset and the fee never appears, even
+ * though this gateway genuinely is the one about to be charged.
+ *
+ * The Checkout block establishes its default active payment method before any
+ * individual gateway's own script runs, so this read is normally already correct
+ * by the time this script executes — but if the payment data store isn't
+ * populated yet, keep checking on every store update until it is. A later manual
+ * switch is still caught by the listener above regardless.
+ */
+if ( window.wp && window.wp.data && window.wp.data.select && window.wc && window.wc.blocksCheckout ) {
+    const nmiGatewayId = r.wc_gateway_id || 'gaincommerce_nmi';
+    const pushIfActive = () => {
+        try {
+            const active = window.wp.data.select( 'wc/store/payment' ).getActivePaymentMethod();
+            if ( active === nmiGatewayId ) {
+                nmiPushPaymentMethod( active );
+                return true;
+            }
+        } catch ( e ) {
+            // Store not registered yet, or shape changed — leave BLOCKS_SESSION_KEY
+            // unset rather than guess; the listener above still covers a real switch.
+        }
+        return false;
+    };
+
+    if ( ! pushIfActive() && window.wp.data.subscribe ) {
+        const unsubscribe = window.wp.data.subscribe( () => {
+            if ( pushIfActive() ) {
+                unsubscribe();
+            }
+        } );
+    }
+}
 
 /**
  * Field name carrying the trace id into process_payment, so the server entries log
@@ -106,6 +238,7 @@ const CreditCardForm = ({ billing, eventRegistration, emitResponse }) => {
     const promiseRef = useRef(null); // To hold promise resolve/reject functions
     const walletTokenRef = useRef(null); // Holds wallet token after wallet button tap
     const walletTypeRef  = useRef(null); // Holds wallet type (applepay/googlepay)
+    const lastWalletPriceRef = useRef(null); // Last price string actually pushed to CollectJS.configure()
 
     // Keep refs in sync with state
     useEffect(() => {
@@ -204,6 +337,13 @@ const CreditCardForm = ({ billing, eventRegistration, emitResponse }) => {
             validCss: { color: "black", "border-color": "#2ecc71" },
             placeholderCss: { color: "darkgray", "background-color": "#ffffff" },
             focusCss: { color: "black", "border-color": "#4681f4" },
+            // Fires as soon as Collect.js's BIN lookup can identify the brand from the
+            // digits typed so far — well before the number is complete or the form is
+            // submitted. This is the only live signal available for the icon row, since
+            // the raw card number never reaches this page (see nmiHighlightCardIcon).
+            lookUpCallback: ( response ) => {
+                nmiHighlightCardIcon( response && response.type );
+            },
             fieldsAvailableCallback: () => {
                 NMITrace.log('blocks:fieldsAvailable', nmiTokenizationTrace());
                 if (typeof window.NMI_Debug !== 'undefined') {
@@ -242,6 +382,31 @@ const CreditCardForm = ({ billing, eventRegistration, emitResponse }) => {
                 validationCallback: (field, status, message) => {
                 console.log('AP NMI Blocks: Validation:', field, status, message);
                 setFieldValidity(prev => ({ ...prev, [field.field || field]: status }));
+
+                // Routine "please finish typing" states are expected while a shopper is
+                // still entering their card and shouldn't interrupt them with a banner.
+                // But CollectJS reports real infrastructure failures through this same
+                // callback too — e.g. its own iframe failing to reach NMI's tokenization
+                // service — which never resolve by typing more and, until now, were only
+                // console.log'd. That's exactly what "nothing happens, no error shown"
+                // looks like from the storefront, so surface just this class of message.
+                if (!status && message && /connection|service unavailable|network|timed?\s?out/i.test(message)) {
+                    setError(
+                        __('Payment processing is temporarily unavailable. Please try again in a moment.', 'gaincommerce-nmi-payment-gateway-for-woocommerce')
+                        + ' (' + message + ')'
+                    );
+                }
+
+                // Collect.js only reports a brand via lookUpCallback while there are
+                // digits to identify — it never fires again once the shopper clears the
+                // field back out, so the icon highlight has to be reset from here
+                // instead, on the "field is empty" validation message the ccnumber
+                // iframe reports for a blank field (as opposed to "invalid"/incomplete
+                // messages, which leave whatever brand was last detected highlighted).
+                const validatedFieldName = field.field || field;
+                if (!status && validatedFieldName === 'ccnumber' && message && /empty/i.test(message)) {
+                    nmiHighlightCardIcon('');
+                }
             },
             callback: (response) => {
                 NMITrace.log('blocks:token:received', {
@@ -324,6 +489,7 @@ const CreditCardForm = ({ billing, eventRegistration, emitResponse }) => {
                     // retokenize() only *after* this callback returns, so a throw makes
                     // every later Place Order a silent no-op. Keep this defensive.
                     if (response.card && response.card.type) {
+                        nmiDetectedCardType = response.card.type;
                         const restricted_card = settings.restricted_card_types || '';
                         if (restricted_card.includes(response.card.type)) {
                             const errorMessage = __('This card type is not accepted.', 'gaincommerce-nmi-payment-gateway-for-woocommerce');
@@ -356,6 +522,7 @@ const CreditCardForm = ({ billing, eventRegistration, emitResponse }) => {
                                 meta: {
                                     paymentMethodData: withTraceId({
                                         payment_token: response.token,
+                                        card_type: nmiDetectedCardType,
                                         save_payment_method: savePaymentMethodRef.current ? '1' : '0',
                                         use_save_payment_method: '0', // New card
                                     }),
@@ -363,6 +530,7 @@ const CreditCardForm = ({ billing, eventRegistration, emitResponse }) => {
                             });
                             console.log('AP NMI Blocks: paymentMethodData sent:', {
                                 payment_token: response.token,
+                                card_type: nmiDetectedCardType,
                                 save_payment_method: savePaymentMethodRef.current ? '1' : '0',
                                 use_save_payment_method: '0',
                             });
@@ -796,6 +964,7 @@ const CreditCardForm = ({ billing, eventRegistration, emitResponse }) => {
                         meta: {
                             paymentMethodData: withTraceId({
                                 payment_token: paymentToken,
+                                card_type: nmiDetectedCardType,
                                 save_payment_method: savePaymentMethodRef.current ? '1' : '0',
                                 use_save_payment_method: '0',
                                 ...safe3DSData,
@@ -820,6 +989,7 @@ const CreditCardForm = ({ billing, eventRegistration, emitResponse }) => {
                             meta: {
                                 paymentMethodData: withTraceId({
                                     payment_token: paymentToken,
+                                    card_type: nmiDetectedCardType,
                                     save_payment_method: savePaymentMethodRef.current ? '1' : '0',
                                     use_save_payment_method: '0',
                                 }),
@@ -831,6 +1001,7 @@ const CreditCardForm = ({ billing, eventRegistration, emitResponse }) => {
                             meta: {
                                 paymentMethodData: withTraceId({
                                     payment_token: paymentToken,
+                                    card_type: nmiDetectedCardType,
                                     save_payment_method: savePaymentMethodRef.current ? '1' : '0',
                                     use_save_payment_method: '0',
                                     threeds_warning: 'authentication_failed',
@@ -908,6 +1079,21 @@ const CreditCardForm = ({ billing, eventRegistration, emitResponse }) => {
             ? billing.currency.minorUnit
             : 2;
         const liveTotal = (billing.cartTotal.value / Math.pow(10, minorUnit)).toFixed(2);
+
+        // `billing` is a new object reference on effectively every checkout re-render
+        // (typing in an unrelated address field, background cart syncs, etc.), not
+        // only when the total actually changes — so this effect used to fire, and
+        // call CollectJS.configure(), far more often than the price ever changed.
+        // CollectJS.configure() is not a no-op when the price is unchanged: each call
+        // re-runs its own bootstrap and re-fires fieldsAvailableCallback, tearing down
+        // and rebuilding the ccnumber/ccexp/cvv iframes. Repeated often enough, the
+        // shopper can never finish typing a card number before it gets wiped — this is
+        // the "card area just refreshes, nothing changes" symptom. Only push when the
+        // computed price string actually changed from what was last sent.
+        if (liveTotal === lastWalletPriceRef.current) {
+            return;
+        }
+        lastWalletPriceRef.current = liveTotal;
 
         console.log('AP NMI Blocks: Updating wallet payment amount to', liveTotal);
         CollectJS.configure({ price: liveTotal });

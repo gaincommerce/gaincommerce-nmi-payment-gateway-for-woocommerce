@@ -3,6 +3,7 @@
 namespace APNMIPaymentGateway\WC;
 use APNMIPaymentGateway\Single_Instance_Trait;
 use APNMIPaymentGateway\API\NMI_API_Factory;
+use APNMIPaymentGateway\API\NMI_Payment_API;
 use WC_Order;
 use APNMIPaymentGateway\Logger;
 class NMI_Process_Payment
@@ -42,7 +43,59 @@ class NMI_Process_Payment
 
         return null;
     }
-   
+
+    /**
+     * Server-side enforcement of "Restrict Card Types", so the setting can't be
+     * bypassed by a modified or replayed checkout request that skips the same
+     * check already run in the browser (see ap-nmi-unified-integration.js /
+     * checkout-blocks.js).
+     *
+     * A saved card (customer_vault_id) or any flow that couldn't report a
+     * classifiable brand falls through unchecked here rather than block a
+     * payment we can't positively identify — this is a deliberate fail-open,
+     * matching the merchant-preference nature of the setting rather than
+     * treating it as a hard compliance control.
+     *
+     * @param NMI_Payment_API $payment_api Already-configured API instance, reused
+     *                                     so this needs no extra construction.
+     * @param array           $config      The (possibly filter-modified) config in
+     *                                     use for this sale — not $this->config,
+     *                                     which is the pre-filter snapshot.
+     * @return array|null Failure response when the card type is restricted, else null.
+     */
+    private function check_card_restriction(NMI_Payment_API $payment_api, array $config)
+    {
+        $restricted = array_map('strtolower', array_filter((array) ($config['restricted_card_types'] ?? [])));
+        if (empty($restricted)) {
+            return null;
+        }
+
+        $card_type = '';
+
+        if (!empty($config['card_data']['ccnumber'])) {
+            // Raw card fallback: the digits are on the server, detect for real.
+            $card_type = $payment_api->get_card_type($config['card_data']['ccnumber']);
+        } elseif (!empty($config['card_type'])) {
+            // Tokenized (CollectJS) path: trust the brand the browser's own
+            // tokenization response reported — the server never sees the raw
+            // digits for a token-based payment.
+            $card_type = strtolower(sanitize_text_field((string) $config['card_type']));
+        }
+
+        if ($card_type === '' || $card_type === 'unknown' || !in_array($card_type, $restricted, true)) {
+            return null;
+        }
+
+        Logger::get_instance()->info('NMI Process Payment: Rejected restricted card type', [
+            'card_type' => $card_type,
+        ]);
+
+        return [
+            'success' => false,
+            'message' => __('This card type is not accepted. Please use a different card.', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
+        ];
+    }
+
     public function process_sale()
     {
         // Configure API with current gateway settings
@@ -102,7 +155,12 @@ class NMI_Process_Payment
         $factory = NMI_API_Factory::get_instance();
         
         $payment_api = $factory->create_payment_api($config);
-        
+
+        $restriction_error = $this->check_card_restriction($payment_api, $config);
+        if (is_array($restriction_error)) {
+            return $restriction_error;
+        }
+
         $response_handler = $factory->create_response_handler();
         if ($config['transaction_mode'] === 'auth') {
             $api_response = $payment_api->process_auth($payment_data);

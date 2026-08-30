@@ -78,10 +78,10 @@ class Checkout_Trace
             wp_send_json_error(['message' => 'Invalid nonce'], 403);
         }
 
-        $trace_id = isset($_POST['trace_id'])
-            ? self::sanitize_trace_id(wp_unslash($_POST['trace_id']))
-            : '';
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitize_trace_id() strictly allowlists [A-Za-z0-9-], capped at 40 chars.
+        $trace_id = isset($_POST['trace_id']) ? self::sanitize_trace_id(wp_unslash($_POST['trace_id'])) : '';
 
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- a JSON blob can't be sanitize_text_field()'d without corrupting it; every value decoded out of it below is individually sanitized/typed (sanitize_level(), sanitize_text_field(), stringify_detail(), (int) cast) before use.
         $raw = isset($_POST['entries']) ? wp_unslash($_POST['entries']) : '';
         $entries = is_string($raw) ? json_decode($raw, true) : $raw;
 
@@ -156,6 +156,7 @@ class Checkout_Trace
     public static function current_trace_id(): string
     {
         // phpcs:disable WordPress.Security.NonceVerification.Missing -- read-only, for log correlation only.
+        // phpcs:disable WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitize_trace_id() strictly allowlists [A-Za-z0-9-], capped at 40 chars.
         if (isset($_POST['payment_method_data'][self::FIELD])) {
             return self::sanitize_trace_id(wp_unslash($_POST['payment_method_data'][self::FIELD]));
         }

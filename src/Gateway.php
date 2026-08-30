@@ -1,8 +1,8 @@
 <?php
 /**
- * Custom WooCommerce Payment Gateway
+ * NMI WooCommerce Payment Gateway
  *
- * @package WC_Custom_Gateway
+ * @package APNMIPaymentGateway
  */
 
 namespace APNMIPaymentGateway;
@@ -17,59 +17,17 @@ class Gateway extends WC_Payment_Gateway
 {
     use Single_Instance_Trait;
 
-    /**
-     * Gateway ID
-     */
     public const GATEWAY_ID = AP_NMI_WC_GATEWAY_ID;
-
     public const USE_COLLECT_JS = AP_NMI_PAYMENT_GATEWAY_USE_COLLECT_JS;
- 
-    /**
-     * Test mode flag
-     *
-     * @var bool
-     */
+
     public $testmode;
-
-    /**
-     * Private API key (secondary authentication)
-     *
-     * @var string
-     */
     public $private_key;
-
-    /**
-     * Public API key (secondary authentication)
-     *
-     * @var string
-     */
     public $public_key;
-
-    /**
-     * Transaction mode (sale or auth)
-     *
-     * @var string
-     */
     public $transaction_mode;
-
-    /**
-     * Send email receipts from NMI
-     *
-     * @var bool
-     */
     public $send_receipts;
-
     public $logging;
-
     public $use_collect_js;
-
-    /**
-     * Restricted card types
-     *
-     * @var array
-     */
     public $restricted_card_types;
-
     public $enable_descriptor;
     public $descriptor;
     public $descriptor_phone;
@@ -77,6 +35,7 @@ class Gateway extends WC_Payment_Gateway
     public function __construct()
     {
         $this->id                 = self::GATEWAY_ID;
+        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- intentionally the generic, un-prefixed filter name several WooCommerce gateway-icon customization tutorials/snippets target so one site-wide snippet can override any gateway's icon; renaming it would silently break that convention for merchants already using it.
         $this->icon               = apply_filters('woocommerce_custom_gateway_icon', '');
         $this->has_fields         = true;
         $this->method_title       = __('Gain Commerce NMI Payment Gateway for WooCommerce', 'gaincommerce-nmi-payment-gateway-for-woocommerce');
@@ -87,11 +46,9 @@ class Gateway extends WC_Payment_Gateway
             'blocks'
         );
 
-        // Load the settings
         $this->init_form_fields();
         $this->init_settings();
 
-        // Define user set variables
         $this->title = $this->get_option('title');
         $this->description = $this->get_option('description');
         $this->enabled = $this->get_option('enabled');
@@ -104,39 +61,25 @@ class Gateway extends WC_Payment_Gateway
         $this->descriptor = $this->get_option('descriptor');
         $this->descriptor_phone = $this->get_option('descriptor_phone');
 
-        // Set private key (secondary authentication)
         $this->private_key = $this->get_option('private_key');
-            
-        // Set public key (secondary authentication)
         $this->public_key = $this->get_option('public_key');
 
         $this->use_collect_js = self::USE_COLLECT_JS ? 1:0;
 
-        // Actions
         add_action(
             'woocommerce_update_options_payment_gateways_' . $this->id,
             [$this, 'process_admin_options']
         );
 
         add_action('wp_enqueue_scripts', [$this, 'payment_scripts']);
-        
-        // // Also enqueue on AJAX calls for checkout updates
+
+        // Also enqueue on AJAX calls for checkout updates.
         add_action('wp_ajax_woocommerce_checkout', [$this, 'payment_scripts'], 5);
         add_action('wp_ajax_nopriv_woocommerce_checkout', [$this, 'payment_scripts'], 5);
-        
-        // Hook to ensure emails are sent when order status changes
-        //add_action('woocommerce_order_status_changed', [$this, 'on_order_status_changed'], 10, 3);
-        
-        // You can also register a webhook here
-	    add_action( 'woocommerce_api_{webhook name}',  [$this, 'webhook'] );
-        
+
+        add_action( 'woocommerce_api_{webhook name}',  [$this, 'webhook'] );
     }
 
-     /**
-     * Initialize Gateway Settings Form Fields
-     *
-     * @return void
-     */
     public function init_form_fields(): void
     {
         $this->form_fields = [
@@ -208,8 +151,14 @@ class Gateway extends WC_Payment_Gateway
             'restricted_card_types' => [
                 'title' => __('Restrict Card Types', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
                 'type' => 'multiselect',
+                // Renders as WooCommerce's standard Select2 tag picker instead of a bare
+                // HTML <select multiple>. Without this class, clearing a selection back
+                // to "no restrictions" (already the default — see 'default' below) only
+                // works via the non-obvious Ctrl/Cmd+click-to-deselect, which reads as
+                // "there's no way to turn restrictions off" even though there always was.
+                'class' => 'wc-enhanced-select',
                 'description' => __(
-                    'Select card types to restrict. Customers will see an error message if they try to use a restricted card type.',
+                    'Select card types to restrict. Customers will see an error message if they try to use a restricted card type. Leave empty to accept all card types.',
                     'gaincommerce-nmi-payment-gateway-for-woocommerce'
                 ),
                 'default' => array(),
@@ -231,8 +180,7 @@ class Gateway extends WC_Payment_Gateway
                 'title' => __('Tokenization Key (Public Key)', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
                 'type' => 'text',
                 'description' => __(
-                    '<strong>CollectJS Tokenization Key</strong> — found in your NMI merchant portal under <em>Settings → Security Keys → Tokenization Key</em>. '
-                    . 'This is <strong>not</strong> the API Security Key. The tokenization key is used by CollectJS to securely collect card data in the browser.',
+                    '<strong>CollectJS Tokenization Key</strong> — found in your NMI merchant portal under <em>Settings → Security Keys → Tokenization Key</em>. This is <strong>not</strong> the API Security Key. The tokenization key is used by CollectJS to securely collect card data in the browser.',
                     'gaincommerce-nmi-payment-gateway-for-woocommerce'
                 ),
                 'default' => '',
@@ -254,12 +202,7 @@ class Gateway extends WC_Payment_Gateway
                 'label' => __('Use NMI Pathfinder Sandbox Environment', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
                 'default' => 'no',
                 'description' => __(
-                    '<strong>For Pathfinder evaluation only.</strong><br>' .
-                    '• Uses sandbox.nmi.com API endpoint<br>' .
-                    '• Enter your Pathfinder keys in the <strong>Public Key</strong> and <strong>Private Key</strong> fields above<br>' .
-                    '• <strong>⚠️ 3DS is NOT supported in Pathfinder mode</strong> - disable "Enable 3-D Secure" below when testing with Pathfinder<br>' .
-                    '• <strong>⚠️ Customer Vault (Save Payment) is NOT supported in Pathfinder mode</strong><br>' .
-                    '• For full testing with 3DS and saved payment methods, use regular Test Mode (not Pathfinder) with your live merchant account credentials',
+                    '<strong>For Pathfinder evaluation only.</strong><br>• Uses sandbox.nmi.com API endpoint<br>• Enter your Pathfinder keys in the <strong>Public Key</strong> and <strong>Private Key</strong> fields above<br>• <strong>⚠️ 3DS is NOT supported in Pathfinder mode</strong> - disable "Enable 3-D Secure" below when testing with Pathfinder<br>• <strong>⚠️ Customer Vault (Save Payment) is NOT supported in Pathfinder mode</strong><br>• For full testing with 3DS and saved payment methods, use regular Test Mode (not Pathfinder) with your live merchant account credentials',
                     'gaincommerce-nmi-payment-gateway-for-woocommerce'
                 ),
                 'desc_tip' => false,
@@ -268,8 +211,7 @@ class Gateway extends WC_Payment_Gateway
                 'title' => __('Pathfinder Merchant Email', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
                 'type' => 'email',
                 'description' => __(
-                    'Email address registered with your NMI Pathfinder sandbox account. ' .
-                    'This email will be used for all test transactions to bypass sandbox email restrictions.',
+                    'Email address registered with your NMI Pathfinder sandbox account. This email will be used for all test transactions to bypass sandbox email restrictions.',
                     'gaincommerce-nmi-payment-gateway-for-woocommerce'
                 ),
                 'default' => '',
@@ -340,7 +282,6 @@ class Gateway extends WC_Payment_Gateway
     {
         $test_mode_notes = '';
         if ($this->description) {
-            // you can instructions for test mode, I mean test card numbers etc.
             if ($this->testmode) {
                 $test_mode_notes = ' TEST MODE ENABLED. In test mode, you can use the card numbers listed in <a href="#">documentation</a>.';
             }
@@ -368,36 +309,31 @@ class Gateway extends WC_Payment_Gateway
 
         wc_get_template(
             'public/wc-payment-fields.php',
-            $args, // Pass data as needed
-            '', // No override path
+            $args,
+            '',
             apnmi_get_plugin_dir() . 'template/'
         );
     }
 
-    public function payment_scripts() 
+    public function payment_scripts()
     {
-        // we need JavaScript to process a token only on cart/checkout pages, right?
         if( ! is_cart() && ! is_checkout() ) {
             return;
         }
 
-        // if our payment gateway is disabled, we do not have to enqueue JS too
         if( 'no' === $this->enabled ) {
             return;
         }
 
-        // no reason to enqueue JavaScript if API keys are not set
         if( empty( $this->private_key ) || empty( $this->public_key ) ) {
             return;
         }
 
-        // Check if we're in a blocks checkout context
-        // Don't load legacy scripts for blocks checkout as they have their own integration
+        // Blocks checkout has its own script integration.
         if ($this->is_blocks_checkout()) {
             return;
         }
-        
-        //enqueue scripts here for legacy checkout only
+
         wp_enqueue_script('nmi-collectjs');
         wp_enqueue_script('ap-nmi-unified-integration');
         wp_enqueue_style('ap-nmi-unified-styles');
@@ -526,6 +462,22 @@ class Gateway extends WC_Payment_Gateway
             $payment_token = sanitize_text_field(wp_unslash($_POST['payment_token']));
         }
 
+        // Card brand CollectJS's own tokenization response reported in the browser
+        // (see ap-nmi-unified-integration.js / checkout-blocks.js). Used below to
+        // enforce "Restrict Card Types" server-side; not present for saved-card
+        // (customer vault) payments, which fall through the restriction check
+        // unchecked.
+        $card_type = '';
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification handled earlier in the method
+        if (isset($_POST['payment_method_data']['card_type']) && is_string($_POST['payment_method_data']['card_type'])) {
+            // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification handled earlier in the method
+            $card_type = sanitize_text_field(wp_unslash($_POST['payment_method_data']['card_type']));
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification handled earlier in the method
+        } elseif (isset($_POST['card_type']) && is_string($_POST['card_type'])) {
+            // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification handled earlier in the method
+            $card_type = sanitize_text_field(wp_unslash($_POST['card_type']));
+        }
+
         // Check if using saved payment method (blocks checkout)
         // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification handled earlier in the method
         if (isset($_POST['payment_method_data']['use_save_payment_method']) && $_POST['payment_method_data']['use_save_payment_method'] == '1') {
@@ -549,7 +501,7 @@ class Gateway extends WC_Payment_Gateway
 
         $card_data = [];
         if (empty($payment_token)) {
-            // Fallback for non-CollectJS or if token is missing
+            // Fallback for non-CollectJS, or if the token is missing.
             $card_data = [
                 // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification handled earlier in the method
                 'ccnumber' => isset($_POST['ccnumber']) ? sanitize_text_field(wp_unslash($_POST['ccnumber'])) : '',
@@ -568,6 +520,8 @@ class Gateway extends WC_Payment_Gateway
             'transaction_mode' => $this->transaction_mode,
             'payment_token' => $payment_token,
             'card_data' => $card_data,
+            'card_type' => $card_type,
+            'restricted_card_types' => $this->restricted_card_types,
             'use_save_payment_method' => $use_saved_payment_method
         ];
 
@@ -575,7 +529,6 @@ class Gateway extends WC_Payment_Gateway
             $gateway_config['save_payment_method'] = true;
         // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification handled earlier in the method
         } elseif (isset($_POST['payment_method_data']['save_payment_method']) && $_POST['payment_method_data']['save_payment_method'] == '1') {
-            // Block checkout save payment method
             $gateway_config['save_payment_method'] = true;
         } else {
             $gateway_config['save_payment_method'] = false;
@@ -592,31 +545,27 @@ class Gateway extends WC_Payment_Gateway
         // every legacy saved-card order fell through to the raw-card branch and
         // failed with "Missing required field: ccnumber".
 
-        // Extract 3DS data if premium plugin is active and 3DS is enabled
+        // Extract 3DS data if the premium plugin is active and 3DS is enabled.
         $threeds_data = [];
-        
-        // Check if 3DS is enabled (requires premium plugin)
-        $is_3ds_enabled = class_exists('GainCommerceNmiEnterprise\Settings\ThreeDS_Settings') 
+
+        $is_3ds_enabled = class_exists('GainCommerceNmiEnterprise\Settings\ThreeDS_Settings')
             && \GainCommerceNmiEnterprise\Settings\ThreeDS_Settings::is_3ds_enabled();
-        
+
         if (!$is_3ds_enabled) {
-            // 3DS disabled - proceed with CollectJS token only
             Logger::get_instance()->debug('3DS disabled or premium plugin not active', [
                 'order_id' => $order->get_id()
             ]);
         } else {
-            // 3DS enabled - extract and validate 3DS data
             Logger::get_instance()->debug('3DS enabled - checking for authentication data', [
                 'order_id' => $order->get_id()
             ]);
-            
-            // Check for 3DS data from blocks checkout
+
+            // Blocks checkout.
             // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification handled earlier in the method
             if (isset($_POST['payment_method_data'])) {
-                // phpcs:ignore WordPress.Security.NonceVerification.Missing
-                $payment_data = $_POST['payment_method_data'];
-                
-                // Extract and validate each 3DS field with type checking
+                // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- each sub-field is unslashed + sanitize_text_field()'d individually below before use.
+                $payment_data = wp_unslash($_POST['payment_method_data']);
+
                 if (isset($payment_data['cavv']) && is_string($payment_data['cavv']) && !empty($payment_data['cavv'])) {
                     $threeds_data['cavv'] = sanitize_text_field(wp_unslash($payment_data['cavv']));
                 }
@@ -640,7 +589,7 @@ class Gateway extends WC_Payment_Gateway
                 }
             }
             
-            // Check for 3DS data from legacy checkout
+            // Legacy checkout.
             // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification handled earlier in the method
             if (empty($threeds_data) && isset($_POST['threeds_cavv'])) {
                 // phpcs:ignore WordPress.Security.NonceVerification.Missing
@@ -672,8 +621,7 @@ class Gateway extends WC_Payment_Gateway
                     $threeds_data['cardholder_info'] = sanitize_text_field(wp_unslash($_POST['threeds_cardholder_info']));
                 }
             }
-            
-            // Log 3DS data extraction result
+
             if (!empty($threeds_data)) {
                 Logger::get_instance()->debug('3DS data extracted from request', [
                     'order_id' => $order->get_id(),
@@ -687,8 +635,7 @@ class Gateway extends WC_Payment_Gateway
                 ]);
             }
         }
-        
-        // Add 3DS data to gateway config if present
+
         if (!empty($threeds_data)) {
             $gateway_config['threeds_data'] = $threeds_data;
         }
@@ -706,7 +653,6 @@ class Gateway extends WC_Payment_Gateway
                 $response
             );
         } catch (\Exception $e) {
-            // Catch any exceptions during payment processing
             Logger::get_instance()->error('Payment processing exception', [
                 'order_id' => $order->get_id(),
                 'exception' => $e->getMessage(),
@@ -717,6 +663,7 @@ class Gateway extends WC_Payment_Gateway
             
             $order->add_order_note(
                 sprintf(
+                    // translators: %1$s: Exception message
                     __('NMI payment exception: %1$s', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
                     $error_message
                 )
@@ -744,15 +691,13 @@ class Gateway extends WC_Payment_Gateway
 
         if ($response['success']) {
 
-            // Store transaction ID for later capture
             $order->add_meta_data(AP_NMI_WC_META_DATA_TRANSACTION_ID, $response['transaction_id']);
 
             do_action('apnmi_after_payment_success_processed', $order, $response, $gateway_config);
 
             if ($this->transaction_mode === 'auth') {
-                // this is for auth
-                // the order status should be on-hold
-                // Authorization only - don't complete the payment yet
+                // Authorization only — don't complete the payment yet; the order goes
+                // on-hold until it's captured (see NMI_Capture_Payment).
                 $order->update_status(
                     'on-hold',
                     sprintf(
@@ -764,8 +709,7 @@ class Gateway extends WC_Payment_Gateway
                         $response['transaction_id']
                     )
                 );
-                
-                // Store transaction ID for later capture
+
                 $order->add_meta_data(
                     AP_NMI_WC_META_DATA_AUTH_AMOUNT,
                     $order->get_total()
@@ -776,8 +720,6 @@ class Gateway extends WC_Payment_Gateway
                     'auth'
                 );
 
-                // Add order note
-                
                 $note = sprintf(
                     /* translators: 1: Transaction ID*/
                     __(
@@ -786,28 +728,22 @@ class Gateway extends WC_Payment_Gateway
                     ),
                     $response['transaction_id']
                 );
-                
-                // Add receipt note if enabled
+
                 if ($this->send_receipts) {
                     $note .= ' ' . __(
                         'Email receipt sent to customer.',
                         'gaincommerce-nmi-payment-gateway-for-woocommerce'
                     );
                 }
-                
+
                 $order->add_order_note($note);
             }
 
             if ($this->transaction_mode === 'sale') {
-                // this is for sale
-                // the order status should be processing
-
-                // Sale - payment completed immediately
+                // Payment completed immediately — order moves straight to processing.
                 $order->payment_complete($response['transaction_id']);
                 wc_reduce_stock_levels($order_id);
 
-                // Add order note
-                
                 $note = sprintf(
                     // translators: 1: Transaction ID
                     __(
@@ -817,7 +753,6 @@ class Gateway extends WC_Payment_Gateway
                     $response['transaction_id']
                 );
 
-                // Add receipt note if enabled
                 if ($this->send_receipts) {
                     $note .= ' ' . __(
                         'Email receipt sent to customer.',
@@ -826,7 +761,6 @@ class Gateway extends WC_Payment_Gateway
                 }
 
                 $order->add_order_note($note);
-                
             }
 
             $avs_code = $response['avs_response'];
@@ -835,6 +769,7 @@ class Gateway extends WC_Payment_Gateway
             $cvv_response = Parse_Response_Codes::cvv_response($cvv_code);
   
             $order->add_order_note(sprintf(
+                // translators: 1: AVS response, 2: CVV response
                 __('AVS Response: %1$s, CVV Response: %2$s', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
                 $avs_response,
                 $cvv_response
@@ -843,6 +778,7 @@ class Gateway extends WC_Payment_Gateway
             if (isset($response['response_code']) ) {
                 $interpret_response_code = Parse_Response_Codes::api_response_code($response['response_code']);
                 $order->add_order_note(sprintf(
+                    // translators: 1: API response code
                     __('Response Code: %1$s', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
                     $interpret_response_code
                 ));
@@ -850,7 +786,6 @@ class Gateway extends WC_Payment_Gateway
             
             $order->save();
 
-            // Empty cart
             WC()->cart->empty_cart();
 
             do_action('apnmi_after_payment_complete', $order, $response, $gateway_config);
@@ -865,22 +800,19 @@ class Gateway extends WC_Payment_Gateway
                 'redirect' => $this->get_return_url($order),
             ];
         } else {
-            
-            // Get error message
-            $error_message = !empty($response['message']) 
-                ? $response['message'] 
+
+            $error_message = !empty($response['message'])
+                ? $response['message']
                 : __('Payment processing failed. Please try again.', 'gaincommerce-nmi-payment-gateway-for-woocommerce');
-            
-            // Log the error
+
             Logger::get_instance()->error('Payment failed', [
                 'order_id' => $order->get_id(),
                 'error_message' => $error_message,
                 'response' => $response,
             ]);
-            
-            // Add error notice for legacy checkout
+
             wc_add_notice($error_message, 'error');
-           
+
             $order->add_order_note(
                 sprintf(
                      // translators: 1: Error message
@@ -891,13 +823,12 @@ class Gateway extends WC_Payment_Gateway
                     $error_message
                 )
             );
-            
-            // Update order status to failed
+
             $order->update_status('failed', $error_message);
-            
-            // For WooCommerce Blocks, throw exception to properly display error
+
+            // Blocks checkout displays the error only if it's thrown, not returned.
             if (defined('REST_REQUEST') && REST_REQUEST) {
-                throw new \Exception($error_message);
+                throw new \Exception(esc_html($error_message));
             }
             
             return [
@@ -907,15 +838,6 @@ class Gateway extends WC_Payment_Gateway
         }
     }
 
-    /**
-     * Process refund using new API classes
-     *
-    * @param int   $order_id Order ID.
-    * @param float $amount   Refund amount.
-    * @param string $reason  Refund reason.
-    *
-    * @return bool|WP_Error
-     */
     public function process_refund($order_id, $amount = null, $reason = '')
     {
         $order = wc_get_order($order_id);
@@ -936,25 +858,22 @@ class Gateway extends WC_Payment_Gateway
             );
         }
 
-        // Use the new API factory
         $factory = NMI_API_Factory::get_instance();
-        
-        // Configure API with current gateway settings
+
         $config = [
             'test_mode' => $this->testmode,
             'public_key' => $this->public_key,
             'private_key' => $this->private_key,
         ];
-        
+
         $payment_api = $factory->create_payment_api($config);
         $response_handler = $factory->create_response_handler();
-        
-        // Process refund
+
         $api_response = $payment_api->refund_transaction($transaction_id, $amount);
         $processed_response = $response_handler->process_response($api_response);
 
         if ($processed_response['success']) {
-            
+
             $order->add_order_note(
                 sprintf(
                     // translators: 1: Amount, 2: Refund ID, 3: Reason

@@ -73,7 +73,20 @@ class NMI_Blocks_Payment_Method extends AbstractPaymentMethodType {
             'wc-settings',
             'nmi-wallet-support',
             // Provides window.NMITrace (console + WooCommerce log).
-            'nmi-checkout-trace'
+            'nmi-checkout-trace',
+            // Provides wp.hooks.addAction, used below to detect the shopper switching
+            // the active payment method in the Checkout block.
+            'wp-hooks',
+            // Provides wp.data.select('wc/store/payment'), used below to read the
+            // already-active payment method on page load (the 'set active payment
+            // method' event wp-hooks listens for above never fires for a gateway
+            // that was already the default selection, since nothing "changed").
+            'wp-data',
+            // Provides window.wc.blocksCheckout.extensionCartUpdate(), used to push
+            // that selection to Processing_Fee_Settings::register_store_api_callback()
+            // so woocommerce_cart_calculate_fees knows which gateway is selected —
+            // see the comment on that method for why this round-trip is necessary.
+            'wc-blocks-checkout',
         ]);
         $version = $asset['version'];
 

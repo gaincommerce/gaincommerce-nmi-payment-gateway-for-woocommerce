@@ -161,6 +161,25 @@
     border: 1px solid #e74c3c;
 }
 
+/* Live card-type highlighting: once Collect.js's BIN lookup identifies a brand
+ * from the digits typed so far (see lookUpCallback in ap-nmi-unified-integration.js
+ * and checkout-blocks.js), every icon but the matching one fades out. Resets back
+ * to the plain allowed/restricted view above when the card number field empties. */
+.ap-nmi-card-icons.has-active .card-icon {
+    opacity: 0.2;
+}
+
+.ap-nmi-card-icons.has-active .card-icon.active {
+    opacity: 1;
+    border-color: #007cba;
+    box-shadow: 0 0 0 2px rgba(0, 124, 186, 0.4);
+}
+
+.ap-nmi-card-icons.has-active .card-icon.active.restricted {
+    border-color: #e74c3c;
+    box-shadow: 0 0 0 2px rgba(231, 76, 60, 0.4);
+}
+
 /* Card type detection indicator */
 .ap-nmi-card-field.detected-visa { border-left: 3px solid #1a1f71; }
 .ap-nmi-card-field.detected-mastercard { border-left: 3px solid #eb001b; }

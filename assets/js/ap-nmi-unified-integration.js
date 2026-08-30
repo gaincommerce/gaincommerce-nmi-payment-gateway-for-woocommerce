@@ -43,6 +43,34 @@ jQuery(document).ready(function($) {
     }
 
     /**
+     * Highlights the accepted-card icon row to reflect the brand Collect.js's BIN
+     * lookup detected for the digits typed into the ccnumber iframe so far (see the
+     * lookUpCallback below), fading out every other icon. Passing an empty/unknown
+     * type clears back to the plain "all accepted cards shown" state the row starts
+     * in — used once the card number field is emptied again.
+     *
+     * Card number itself never reaches this page (Collect.js hosts it in a secure
+     * iframe for PCI reasons), so BIN detection — and this highlight — can only ever
+     * happen through Collect.js's own callbacks, never by reading the field directly.
+     *
+     * @param {string} cardType Brand key from Collect.js (e.g. 'visa'), or '' to reset.
+     * @return {void}
+     */
+    function nmiHighlightCardIcon(cardType) {
+        var safeType = (typeof cardType === 'string' && /^[a-z0-9_-]+$/i.test(cardType)) ? cardType : '';
+        $('.ap-nmi-card-icons').each(function () {
+            var $container = $(this);
+            $container.find('.card-icon').removeClass('active');
+            if (safeType) {
+                $container.addClass('has-active');
+                $container.find('.card-icon.' + safeType).addClass('active');
+            } else {
+                $container.removeClass('has-active');
+            }
+        });
+    }
+
+    /**
      * Attach the trace id to the checkout form so process_payment logs under the same
      * id as the browser entries. Idempotent.
      *
@@ -67,6 +95,19 @@ jQuery(document).ready(function($) {
      * @type {boolean}
      */
     var nmiWalletSubmitting = false;
+
+    /**
+     * The card brand CollectJS's own tokenization response reported for the card
+     * currently being submitted (e.g. 'visa', 'amex') — captured here so
+     * nmiSubmitFormWithToken can attach it to the request. The server has no other
+     * way to know the brand for a tokenized card (it never sees the raw digits),
+     * so this is what lets process_payment() enforce "Restrict Card Types" instead
+     * of relying solely on this same check in the browser, which a modified or
+     * replayed request could skip.
+     *
+     * @type {string}
+     */
+    var nmiDetectedCardType = '';
 
     // Log NMI configuration for debugging (especially useful for Apple Pay/Google Pay issues)
     if (typeof window.NMI_Debug !== 'undefined') {
@@ -434,6 +475,13 @@ jQuery(document).ready(function($) {
                 "border-color": "#4681f4",
             },
             fields: Object.assign({}, collectJsCcFields, fields),
+            // Fires as soon as Collect.js's BIN lookup can identify the brand from the
+            // digits typed so far — well before the number is complete or the form is
+            // submitted. This is the only live signal available for the icon row, since
+            // the raw card number never reaches this page (see nmiHighlightCardIcon).
+            lookUpCallback: function (response) {
+                nmiHighlightCardIcon(response && response.type);
+            },
             timeoutDuration: 10000,
             timeoutCallback: function () {
                 // console.error, not console.log: this is a real checkout failure and
@@ -477,6 +525,13 @@ jQuery(document).ready(function($) {
                     var $form = $('form.woocommerce-checkout');
                     $form.find('[name="payment_token"]').remove();
                     $form.find('[name="nmi_wallet_type"]').remove();
+                    // A wallet response carries no card brand. Also drop any leftover
+                    // 'card_type' field a prior, failed card-entry attempt on this same
+                    // page may have appended — otherwise process_payment() would judge
+                    // this wallet payment against that stale brand.
+                    $form.find('[name="card_type"]').remove();
+                    nmiDetectedCardType = '';
+                    nmiHighlightCardIcon('');
                     $('<input>').attr({ type: 'hidden', name: 'payment_token',  value: response.token   }).appendTo($form);
                     $('<input>').attr({ type: 'hidden', name: 'nmi_wallet_type', value: walletType }).appendTo($form);
                     nmiAttachTraceId();
@@ -500,6 +555,7 @@ jQuery(document).ready(function($) {
                 // is a silent no-op. Keep this branch defensive.
                 var restricted_card = ap_nmi_params.restricted_card_types || '';
                 var cardType = response.card && response.card.type;
+                nmiDetectedCardType = cardType || '';
 
                 if (cardType && restricted_card.includes(cardType)) {
                     nmiShowError('This card type is not accepted.');
@@ -913,7 +969,15 @@ jQuery(document).ready(function($) {
         } else {
             form.find('input[name="payment_token"]').val(token);
         }
-        
+
+        // Add the detected card brand so the server can enforce "Restrict Card
+        // Types" too, not just this browser's own check above.
+        if (form.find('input[name="card_type"]').length === 0) {
+            form.append('<input type="hidden" name="card_type" value="' + nmiDetectedCardType + '">');
+        } else {
+            form.find('input[name="card_type"]').val(nmiDetectedCardType);
+        }
+
         // Add 3DS data to form if present
         if (threeDSData && Object.keys(threeDSData).length > 0) {
             Object.keys(threeDSData).forEach(function(key) {
@@ -984,6 +1048,15 @@ jQuery(document).ready(function($) {
             parent.addClass('nmi-invalid woocommerce-invalid woocommerce-invalid-required-field');
             if (message) {
                 parent.append('<span class="nmi-error" style="color: #e74c3c; font-size: 12px; display: block; margin-top: 5px;">' + message + '</span>');
+            }
+            // Collect.js only reports a brand via lookUpCallback while there are digits
+            // to identify — it never fires again once the shopper clears the field back
+            // out, so the icon highlight has to be reset from here instead, on the
+            // "field is empty" validation message the ccnumber iframe reports for a
+            // blank field (as opposed to "invalid"/incomplete-number messages, which
+            // leave whatever brand was last detected highlighted).
+            if (fieldName === 'ccnumber' && message && /empty/i.test(message)) {
+                nmiHighlightCardIcon('');
             }
         }
     };

@@ -34,6 +34,7 @@ add_action('wp_enqueue_scripts', function(){
 	// stalls. Opt-in per request via ?nmi_trace=1 on the checkout URL. Must load in
 	// <head> ahead of Collect.js so it sees the field-mount messages too.
 	// Remove this block together with assets/js/nmi-collectjs-trace.js.
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only opt-in toggle (?nmi_trace=1) that only decides whether to enqueue a diagnostic script; it doesn't process or act on form data.
 	if ( ! empty($_GET['nmi_trace']) && function_exists('is_checkout') && is_checkout() ) {
 		wp_register_script(
 			'nmi-collectjs-trace',

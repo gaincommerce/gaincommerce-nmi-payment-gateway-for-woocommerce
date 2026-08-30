@@ -14,26 +14,16 @@ class NMI_Capture_Payment {
     }
 
     /**
-     * Summary of capture_payment
-     *
-     * Captures payment for an order when its status is changed to completed or processing.
-     *
-     * @param mixed $order_id
-     * @param mixed $old_status
-     * @param mixed $new_status
-     * @return bool
+     * Captures payment for an order when its status changes to completed or processing.
      */
-    public function capture_payment($order_id, $old_status, $new_status) 
+    public function capture_payment($order_id, $old_status, $new_status)
     {
-        // Get the WC_Order object for more details
         $order = wc_get_order( $order_id );
 
-        // Check if the order is valid and has a payment method
         if ( ! $order || ! $order->get_payment_method() ) {
             return false;
         }
 
-        // Check if the order status is completed or processing
         if ( ! in_array( $new_status, [ 'completed', 'processing' ], true ) ) {
             return false;
         }
@@ -56,9 +46,7 @@ class NMI_Capture_Payment {
             $get_amount = $order->get_meta(AP_NMI_WC_META_DATA_AUTH_AMOUNT);
             $get_type = $order->get_meta(AP_NMI_WC_META_DATA_TRANSACTION_MODE);
 
-            // lets make sure the type is auth.
             if ($get_type === 'auth') {
-                // capture here
                 $capture_info = 'Capturing payment for order ID: ' . $order_id . ', Transaction ID: ' . $get_transaction_id;
                 $logger->info($capture_info);
                 $order->add_order_note($capture_info);
@@ -75,7 +63,6 @@ class NMI_Capture_Payment {
                 $processed_response = $response_handler->process_response($api_response);
                 
                 if ($response_handler->is_approved($api_response) ) {
-                    // Handle approved payment
                     $transaction_id = $response_handler->get_transaction_id($api_response);
                     
                     $capture_success = 'Success Capture Payment for order ID: ' . $order_id . ', Transaction ID: ' . $transaction_id;
@@ -96,10 +83,6 @@ class NMI_Capture_Payment {
             }
         }
 
-        
-                
-        // Implementation of payment capture logic goes here.
-        // This is a placeholder for the actual NMI API interaction.
-        return true; // Assume success for this example.
+        return true;
     }
 }
