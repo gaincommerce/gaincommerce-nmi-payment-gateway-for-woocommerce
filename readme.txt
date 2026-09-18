@@ -1,91 +1,104 @@
 === Gain Commerce NMI Payment Gateway for WooCommerce ===
-Contributors: gaincommerce, allan.casilum, forkanhossain
+Contributors: gaincommerce
 Tags: nmi, woocommerce, payment gateway, credit card, checkout
 Requires at least: 6.8
-Tested up to: 7.1
-Stable tag: 1.16.4
+Tested up to: 7.1.2
+Stable tag: 1.16.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Requires Plugins: woocommerce
 
-PCI-compliant NMI payment gateway integration for WooCommerce. Accept credit cards, Apple Pay, and Google Pay with full HPOS support.
+Accept credit cards, Apple Pay, and Google Pay with NMI for WooCommerce. Includes PCI compliance, card surcharging, bot defense & HPOS support.
 
 == Description ==
 
-The <strong>Gain Commerce NMI Payment Gateway for WooCommerce</strong> is a secure, flexible payment processing plugin for your WooCommerce store. Built with full support for WooCommerce Checkout Blocks and High-Performance Order Storage (HPOS), this plugin provides a seamless checkout experience. 
+The **Gain Commerce NMI Payment Gateway for WooCommerce** lets you accept credit cards, Apple Pay, and Google Pay seamlessly as the most complete, modern NMI gateway solution for store owners. Engineered specifically for High-Performance Order Storage (HPOS) and WooCommerce Checkout Blocks, it delivers enterprise-grade payment processing that maximizes conversion rates while protecting your store’s bottom line. Whether you are scaling a fast-growing storefront or managing high-volume operations, this plugin provides a smooth, frictionless checkout experience backed by industry-leading security and merchant controls.
 
-Achieve top-tier security with full PCI-DSS Compliance through the NMI payment gateway, utilizing Collect.js for safe data tokenization that keeps sensitive card data off your server.
+Top-tier security is built into the core of every transaction through full PCI-DSS compliance powered by NMI’s Collect.js integration. Sensitive card details are tokenized directly within the customer's browser before reaching your site, ensuring confidential financial data never touches or passes through your WordPress web server. To safeguard your business against malicious activity, the plugin includes advanced bot protection using Google reCAPTCHA v3 and Cloudflare Turnstile. This automated defense blocks card-testing and "card-spinning" attacks before they can flood your gateway and incur unnecessary transaction fees.
 
-Merchants gain essential features like Authorize Now and Capture Later, easy refunds, and voids—all managed directly from your WooCommerce dashboard. Accept major credit cards, Apple Pay, Google Pay, and utilize Dynamic Descriptors and AVS/CVV response logging to protect your business.
+Gain Commerce gives you total financial flexibility directly from your WooCommerce dashboard, complete with support for full authorization, capture, refund, and void workflows. To help merchants offset processing costs, built-in credit card surcharging allows you to pass flat-rate or percentage-based processing fees directly to customers, complete with dynamic fee disclosures on the checkout page. You also get granular control over accepted card brands, live card-number highlighting, custom Dynamic Descriptors, and automated AVS/CVV response logging in order notes to combat fraud and streamline dispute resolution.
 
-### Free Plugin Features
-* <strong>Easy WooCommerce Integration:</strong> Seamless customer checkout experience.
-* <strong>PCI-DSS Compliant:</strong> Uses NMI <a href="https://docs.nmi.com/docs/collectjs/" target="_blank">Collect.js</a> for secure browser tokenization.
-* <strong>Digital Wallets:</strong> Accept Apple Pay and Google Pay during checkout.
-* <strong>Customer Vault:</strong> Secure remote storage for customer card data.
-* <strong>Dashboard Management:</strong> Authorize, Capture, Refund, and Void transactions inside WooCommerce.
-* <strong>Card Brand Control:</strong> Accept or restrict specific credit card brands.
-* <strong>Fraud Prevention:</strong> Record AVS/CVV response codes directly in order notes.
-* <strong>Dynamic Descriptors:</strong> Pass custom descriptors to customer credit card statements.
-* <strong>Order Ledger Data:</strong> Automatically send WooCommerce shipping info to the NMI ledger.
-* <strong>Developer Logging:</strong> Built-in debug logging to troubleshoot issues quickly.
+= Supercharge Your Store with Premium Features =
 
-### Premium Plugin Features
-* <strong>ACH Payments:</strong> Accept electronic check transfers through the ACH network.
-* <strong>Stored Payment Methods:</strong> Allow returning customers to select saved cards/ACH accounts from the Customer Vault.
-* <strong>3D Secure 2 (3DS2):</strong> Advanced fraud prevention; fully PSD2 / SCA compliant.
-* <strong>WooCommerce Subscriptions:</strong> Full compatibility for automatic recurring payments.
+Unlock advanced recurring revenue models and enterprise tools by upgrading to the Premium Add-on. Premium enables returning customers to securely save their payment credentials for fast, one-click checkouts using stored methods in the NMI Customer Vault. Seamlessly automate subscription billing with full WooCommerce Subscriptions compatibility, accept electronic check transfers through the ACH network, and protect high-risk transactions with 3D Secure 2.0 (3DS2) authentication for complete PSD2/SCA compliance and liability shift.
+
+== Installation ==
+
+1. Upload the `gaincommerce-nmi-payment-gateway-for-woocommerce` folder to your `/wp-content/plugins/` directory, or install the plugin directly through the WordPress Plugins screen.
+2. Activate the plugin through the **Plugins** menu in WordPress.
+3. Navigate to **WooCommerce > Settings > Payments > Gain Commerce NMI Payment Gateway**.
+4. Enter your NMI API credentials (Private Security Key and Public Security Key).
+5. Configure optional features such as Bot Protection (reCAPTCHA/Turnstile) and Credit Card Surcharging.
+6. Select your environment (**Live** or **Test Mode**) and save changes to begin accepting payments.
+
+= Testing Environment Setup =
+
+To test transactions before going live, enable **Test Mode** in the gateway settings and use the following NMI test cards:
+
+* **Test Visa:** 4111 1111 1111 1111
+* **Test Mastercard:** 5431 1111 1111 1111
+* **Test American Express:** 3411 1111 1111 1111
+* **Test Discover:** 6011 0009 9130 0009
+* **Expiration Date:** Any valid future date (e.g., 12/28)
+* **CVV Code:** Any 3 digits (or 4 digits for American Express)
+
+== Frequently Asked Questions ==
+
+= Does this plugin require a WooCommerce installation? =
+Yes. WooCommerce 8.0 or higher must be installed and active on your WordPress site.
+
+= Does this plugin require an active NMI account? =
+Yes. An active NMI payment gateway account is required. Contact [Allied Payments](https://www.alliedpayments.com), our preferred provider, to set up your merchant account.
+
+= Is this plugin PCI Compliant? =
+Yes. Utilizing NMI's Collect.js script to tokenize payment data in the browser, sensitive credit card numbers never touch or pass through your web server, keeping your store fully PCI-DSS compliant.
+
+= Is an SSL Certificate required? =
+Yes. A valid SSL certificate is required on your website to maintain PCI-DSS compliance and ensure end-to-end security during customer checkout.
+
+= Does the free plugin store customer credit card details? =
+No. Credit card numbers are tokenized in real time by NMI and are never stored on your WordPress server. Storing cards securely in the NMI Customer Vault for returning customers is available when paired with our Premium Add-on.
+
+= How does credit card surcharging work? =
+You can enable surcharging in gateway settings to pass a flat fee or a percentage-based processing charge to your customers at checkout. The fee dynamically updates on the checkout page so customers see a transparent disclosure before placing their order.
+
+= How does bot protection defend against card testing? =
+You can supply your own Google reCAPTCHA v3 or Cloudflare Turnstile API keys in the settings. Once enabled, the system automatically checks checkout attempts to block automated card-spinning scripts from testing stolen card lists on your store.
+
+= Where can I get support or integration assistance? =
+You can visit our official support portal at [gaincommerce.com/support](https://gaincommerce.com/support) for documentation and help desk assistance.
 
 == System Requirements ==
-* Active NMI payment gateway account
-* WooCommerce version 8.0 or higher.
-* WooCommerce HPOS (High-Performance Order Storage)
-* Valid SSL Certificate
 
-== Source Code ==
-The source code for the minified JS/CSS is available at: 
-<a href="https://github.com/gaincommerce/gaincommerce-nmi-payment-gateway-for-woocommerce/" target="_blank">Gain Commerce NMI GitHub Repository</a>
+* Active NMI payment gateway account (via Allied Payments or your merchant account provider)
+* WooCommerce version 8.0 or higher
+* Valid SSL Certificate (HTTPS)
+* PHP version 7.4 or higher
+* Fully compatible with WooCommerce HPOS (High-Performance Order Storage) and WooCommerce Checkout Blocks
+
+== External Services ==
+
+This plugin relies on external third-party services to process payments and prevent automated fraud:
+
+* **NMI Payment Gateway (Network Merchants, LLC):** Connects to NMI to securely tokenize card details in the browser via Collect.js before processing transactions. Order and shipping details are sent to NMI for transaction ledger processing.
+  * [NMI Terms of Service](https://www.nmi.com/terms-of-service/)
+  * [NMI Privacy Policy](https://www.nmi.com/privacy-policy/)
+
+* **Google reCAPTCHA v3 (Optional):** Evaluates checkout traffic to block automated card-testing attacks when enabled by the merchant.
+  * [Google Terms of Service](https://policies.google.com/terms)
+  * [Google Privacy Policy](https://policies.google.com/privacy)
+
+* **Cloudflare Turnstile (Optional):** Provides CAPTCHA protection against automated card spinning when configured by the merchant.
+  * [Cloudflare Privacy Policy](https://www.cloudflare.com/privacypolicy/)
+
+= Source Code & Build Instructions =
+
+The source code for minified assets is available in the [Gain Commerce GitHub Repository](https://github.com/gaincommerce/gaincommerce-nmi-payment-gateway-for-woocommerce/).
 
 Build instructions:
 1. Clone the repository.
 2. Run `npm install` to install dependencies.
 3. Run `npm run build` to generate production assets.
-
-== External Services ==
-This plugin connects to the NMI payment gateway to process transactions.
-
-* <strong>Service:</strong> <a href="https://www.nmi.com/" target="_blank">NMI Payment Gateway</a>
-* <strong>Purpose:</strong> Process credit card payments securely.
-* <strong>Data Sent:</strong> Encrypted card tokens, order details, and shipping info.
-* <a href="https://www.nmi.com/legal/terms/" target="_blank">Terms of Service</a> | <a href="https://www.nmi.com/legal/privacy/" target="_blank">Privacy Policy</a>
-
-**Tokenization via Collect.js:**
-The plugin loads NMI's browser script (`https://docs.nmi.com/docs/collectjs`) during checkout to tokenize payment details before data reaches your server.
-
-== Installation ==
-1. Upload the plugin files to the `/wp-content/plugins/gaincommerce-nmi-payment-gateway-for-woocommerce` directory, or install the plugin through the WordPress plugins screen directly.
-2. Activate the plugin through the 'Plugins' screen in WordPress.
-3. Configure the plugin settings in WooCommerce > Settings > Payments > Gain Commerce NMI Payment Gateway.
-
-== Frequently Asked Questions ==
-
-= Is this plugin PCI Compliant? =
-Yes. Utilizing NMI's Collect.js to tokenize payment data, sensitive credit card information never touches your web server.
-
-= Does this plugin require WooCommerce? =
-Yes. WooCommerce 8.0 or higher must be installed and active.
-
-= Does this plugin require an NMI account? = 
-Yes. An active NMI payment gateway account is required. Contact <a href="https://www.alliedpayments.com" target="_blank">Allied Payments</a>, our preferred provider, to set up your account.
-
-= Is an SSL Certificate required? = 
-Yes. A valid SSL certificate is required to meet PCI-DSS compliance standards and secure user checkout.
-
-= Does this plugin store customer credit card details? =
-No. Credit card numbers are tokenized by NMI and stored remotely in the NMI Customer Vault.
-
-= Where can I get support or integration help? =
-Visit <a href="https://www.gaincommerce.com/support" target="_blank">gaincommerce.com/support</a>.
 
 == Screenshots ==
 
@@ -95,6 +108,11 @@ Visit <a href="https://www.gaincommerce.com/support" target="_blank">gaincommerc
 4. Dynamic Descriptor settings in WooCommerce (when enabled in NMI)
 
 == Changelog ==
+
+= 1.16.5 =
+* Add optional Bot Protection setting (Google reCAPTCHA v3 or Cloudflare Turnstile) to help block automated card-testing ("card spinning") attempts at checkout. Disabled by default.
+* Add dynamic surcharge label to the Credit Card payment option at checkout — shows "(Includes $X surcharge)" or "(Includes X% surcharge)" based on the configured Processing Fee, updating automatically with the fee setting.
+* Rename the "Processing Fee" settings section to "Credit Card Surcharge" with updated description text.
 
 = 1.16.4 =
 * Change card processing fee setting to a dropdown: No Processing Fee, Percentage Fee, or Flat Rate Fee.

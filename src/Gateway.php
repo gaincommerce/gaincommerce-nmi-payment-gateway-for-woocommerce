@@ -8,6 +8,7 @@
 namespace APNMIPaymentGateway;
 
 use APNMIPaymentGateway\API\NMI_API_Factory;
+use APNMIPaymentGateway\Settings\Processing_Fee_Settings;
 use APNMIPaymentGateway\Single_Instance_Trait;
 use APNMIPaymentGateway\WC\NMI_Process_Payment;
 use APNMIPaymentGateway\Parse_Response_Codes;
@@ -50,7 +51,11 @@ class Gateway extends WC_Payment_Gateway
         $this->init_settings();
 
         $this->title = $this->get_option('title');
-        $this->description = $this->get_option('description');
+        // Appends "(Includes $3.00 surcharge)" / "(Includes 3% surcharge)" per the
+        // configured Processing Fee, so shoppers see it before choosing this
+        // gateway — same description property feeds both classic checkout
+        // (payment_fields()) and block checkout (NMI_Blocks_Payment_Method).
+        $this->description = $this->get_option('description') . Processing_Fee_Settings::get_fee_label_suffix();
         $this->enabled = $this->get_option('enabled');
         $this->testmode = 'yes' === $this->get_option('testmode');
         $this->transaction_mode = $this->get_option('transaction_mode', 'sale');
@@ -70,6 +75,10 @@ class Gateway extends WC_Payment_Gateway
             'woocommerce_update_options_payment_gateways_' . $this->id,
             [$this, 'process_admin_options']
         );
+
+        // Show only the selected Bot Protection provider's key fields, same
+        // show/hide-on-select pattern as the Processing Fee dropdown.
+        add_action('admin_footer', [$this, 'render_bot_protection_toggle_script']);
 
         add_action('wp_enqueue_scripts', [$this, 'payment_scripts']);
 
@@ -176,6 +185,61 @@ class Gateway extends WC_Payment_Gateway
                     'multiple' => 'multiple',
                 ],
             ],
+            'bot_protection_provider' => [
+                'title' => __('Bot Protection', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
+                'type' => 'select',
+                'description' => __(
+                    'Adds an invisible human-verification check to checkout to help block automated card-testing ("card spinning") attempts. Choose a provider and enter its keys below to enable it — leave "Disabled" to keep checkout exactly as-is.',
+                    'gaincommerce-nmi-payment-gateway-for-woocommerce'
+                ),
+                'default' => 'none',
+                'desc_tip' => false,
+                'options' => [
+                    'none' => __('Disabled', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
+                    'recaptcha' => __('Google reCAPTCHA v3', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
+                    'turnstile' => __('Cloudflare Turnstile', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
+                ],
+            ],
+            'recaptcha_site_key' => [
+                'title' => __('reCAPTCHA Site Key', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
+                'type' => 'text',
+                'description' => __('Only used when Bot Protection above is set to Google reCAPTCHA v3.', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
+                'default' => '',
+                'desc_tip' => false,
+                'class' => 'apnmi-bot-protection-field apnmi-bot-protection-field--recaptcha',
+            ],
+            'recaptcha_secret_key' => [
+                'title' => __('reCAPTCHA Secret Key', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
+                'type' => 'password',
+                'description' => __('Only used when Bot Protection above is set to Google reCAPTCHA v3.', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
+                'default' => '',
+                'desc_tip' => false,
+                'class' => 'apnmi-bot-protection-field apnmi-bot-protection-field--recaptcha',
+            ],
+            'recaptcha_min_score' => [
+                'title' => __('reCAPTCHA Minimum Score', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
+                'type' => 'text',
+                'description' => __('reCAPTCHA v3 scores each request from 0.0 (likely a bot) to 1.0 (likely human). Requests scoring below this are blocked. Default: 0.5.', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
+                'default' => '0.5',
+                'desc_tip' => false,
+                'class' => 'apnmi-bot-protection-field apnmi-bot-protection-field--recaptcha',
+            ],
+            'turnstile_site_key' => [
+                'title' => __('Turnstile Site Key', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
+                'type' => 'text',
+                'description' => __('Only used when Bot Protection above is set to Cloudflare Turnstile.', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
+                'default' => '',
+                'desc_tip' => false,
+                'class' => 'apnmi-bot-protection-field apnmi-bot-protection-field--turnstile',
+            ],
+            'turnstile_secret_key' => [
+                'title' => __('Turnstile Secret Key', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
+                'type' => 'password',
+                'description' => __('Only used when Bot Protection above is set to Cloudflare Turnstile.', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
+                'default' => '',
+                'desc_tip' => false,
+                'class' => 'apnmi-bot-protection-field apnmi-bot-protection-field--turnstile',
+            ],
             'public_key' => [
                 'title' => __('Tokenization Key (Public Key)', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
                 'type' => 'text',
@@ -278,7 +342,44 @@ class Gateway extends WC_Payment_Gateway
         ];
     }
 
-    public function payment_fields() 
+    /**
+     * Show only the selected Bot Protection provider's key fields, hiding the
+     * other two — same show/hide-on-select pattern as the Processing Fee
+     * dropdown (see Processing_Fee_Settings::maybe_render_toggle_script()).
+     *
+     * @return void
+     */
+    public function render_bot_protection_toggle_script(): void
+    {
+        $screen = function_exists('get_current_screen') ? get_current_screen() : null;
+        if (!$screen || 'woocommerce_page_wc-settings' !== $screen->id) {
+            return;
+        }
+
+        $provider_field_id = 'woocommerce_' . self::GATEWAY_ID . '_bot_protection_provider';
+        ?>
+        <script>
+        jQuery(function ($) {
+            var $provider = $('#<?php echo esc_js($provider_field_id); ?>');
+            if (!$provider.length) return;
+
+            var providers = ['recaptcha', 'turnstile'];
+
+            function toggle() {
+                var val = $provider.val();
+                providers.forEach(function (provider) {
+                    $('.apnmi-bot-protection-field--' + provider).closest('tr').toggle(val === provider);
+                });
+            }
+
+            $provider.on('change', toggle);
+            toggle();
+        });
+        </script>
+        <?php
+    }
+
+    public function payment_fields()
     {
         $test_mode_notes = '';
         if ($this->description) {
@@ -406,6 +507,11 @@ class Gateway extends WC_Payment_Gateway
             return false;
         }
 
+        if (!\APNMIPaymentGateway\Bot_Protection::is_session_verified()) {
+            wc_add_notice(__('We could not verify this request as coming from a human. Please refresh the page and try again.', 'gaincommerce-nmi-payment-gateway-for-woocommerce'), 'error');
+            return false;
+        }
+
         // phpcs:ignore WordPress.Security.NonceVerification.Missing -- This check is for validation purposes only
         if( isset($_POST['payment_token']) && empty($_POST['payment_token'])) {
             wc_add_notice(__('Payment information is required. Please fill in all credit card fields.', 'gaincommerce-nmi-payment-gateway-for-woocommerce'), 'error');
@@ -430,6 +536,16 @@ class Gateway extends WC_Payment_Gateway
         if (!$order) {
             \APNMIPaymentGateway\Checkout_Trace::server('process_payment:order_not_found', ['order_id' => $order_id], 'error');
             wc_add_notice(__('Order not found.', 'gaincommerce-nmi-payment-gateway-for-woocommerce'), 'error');
+            return ['result' => 'fail'];
+        }
+
+        // Bot protection (reCAPTCHA v3 / Turnstile). Legacy checkout is
+        // already rejected earlier by validate_fields(); this is the only
+        // enforcement point blocks checkout ever reaches, since it skips
+        // validate_fields() entirely (see is_blocks_checkout() branching above).
+        if (!\APNMIPaymentGateway\Bot_Protection::is_session_verified()) {
+            \APNMIPaymentGateway\Checkout_Trace::server('process_payment:bot_protection_failed', ['order_id' => $order_id], 'warning');
+            wc_add_notice(__('We could not verify this request as coming from a human. Please refresh the page and try again.', 'gaincommerce-nmi-payment-gateway-for-woocommerce'), 'error');
             return ['result' => 'fail'];
         }
 

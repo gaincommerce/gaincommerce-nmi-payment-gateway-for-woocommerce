@@ -37,6 +37,9 @@ class Plugin
         // Receiver for browser checkout trace entries, mirrored into the WC log.
         \APNMIPaymentGateway\Checkout_Trace::init();
 
+        // Optional bot/spam protection (reCAPTCHA v3 / Turnstile) at checkout.
+        \APNMIPaymentGateway\Bot_Protection::init();
+
         add_action('woocommerce_blocks_loaded', [$this, 'init_blocks_support']);
 
         // Render Apple Pay + Google Pay express buttons above payment methods on classic checkout.
