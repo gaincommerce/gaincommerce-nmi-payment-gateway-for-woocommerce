@@ -194,6 +194,15 @@ class Plugin
 
         array_unshift($links, $settingsLink);
 
+        // Upsell link after "Deactivate"; hidden once the Enterprise add-on is active.
+        if (!class_exists('GainCommerceNmiEnterprise\Save_Card_Settings')) {
+            $links[] = sprintf(
+                '<a href="%s" target="_blank" rel="noopener noreferrer" style="color:#3858e9;font-weight:600;">%s</a>',
+                esc_url('https://www.gaincommerce.com/register/'),
+                esc_html__('Get Enterprise', 'gaincommerce-nmi-payment-gateway-for-woocommerce')
+            );
+        }
+
         return $links;
     }
 

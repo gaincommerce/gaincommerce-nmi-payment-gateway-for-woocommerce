@@ -97,7 +97,7 @@ class Gateway extends WC_Payment_Gateway
                 'type' => 'checkbox',
                 'label' => __('Enable NMI Payment Gateway', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
                 'description' => __('Enable this payment gateway to accept credit card payments.', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
-                'default' => 'no',
+                'default' => 'yes',
                 'desc_tip' => false,
             ],
             'title' => [
@@ -128,7 +128,7 @@ class Gateway extends WC_Payment_Gateway
                     'Place the payment gateway in test mode using test API keys.',
                     'gaincommerce-nmi-payment-gateway-for-woocommerce'
                 ),
-                'default' => 'yes',
+                'default' => 'no',
                 'desc_tip' => false,
             ],
             'transaction_mode' => [

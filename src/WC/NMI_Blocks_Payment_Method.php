@@ -15,7 +15,11 @@ class NMI_Blocks_Payment_Method extends AbstractPaymentMethodType {
     }
 
     public function is_active() {
-        return !empty($this->settings['enabled']) && 'yes' === $this->settings['enabled'];
+        // Ask the gateway for its effective value instead of reading the raw option, so the
+        // 'enabled' default also applies here before the settings have ever been saved.
+        $gateway = WC()->payment_gateways()->payment_gateways()[AP_NMI_WC_GATEWAY_ID] ?? null;
+
+        return $gateway && 'yes' === $gateway->enabled;
     }
 
     public function get_payment_method_script_handles()

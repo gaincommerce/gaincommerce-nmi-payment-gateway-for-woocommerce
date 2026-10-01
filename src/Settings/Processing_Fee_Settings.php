@@ -79,9 +79,12 @@ class Processing_Fee_Settings
 
     public static function add_processing_fee_settings( array $fields ): array
     {
+        // Fields added through this filter skip WC_Settings_API::set_defaults(), and
+        // init_settings() plucks 'default' from every field, so a header needs one too.
         $fields['processing_fee_section'] = [
             'title'       => __( 'Credit Card Surcharge', 'gaincommerce-nmi-payment-gateway-for-woocommerce' ),
             'type'        => 'title',
+            'default'     => '',
             'description' => __(
                 'Add an extra fee to credit card orders at checkout. Automatically excluded for ACH, eCheck, and COD payment methods.',
                 'gaincommerce-nmi-payment-gateway-for-woocommerce'

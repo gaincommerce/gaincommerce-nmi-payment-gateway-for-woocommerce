@@ -33,9 +33,12 @@ class Digital_Wallet_Settings
      */
     public static function add_digital_wallet_settings( array $fields ): array
     {
+        // Fields added through this filter skip WC_Settings_API::set_defaults(), and
+        // init_settings() plucks 'default' from every field, so a header needs one too.
         $fields['digital_wallets_section'] = [
             'title'       => __( 'Digital Wallets', 'gaincommerce-nmi-payment-gateway-for-woocommerce' ),
             'type'        => 'title',
+            'default'     => '',
             'description' => __(
                 'Enable Apple Pay and Google Pay on the checkout page. Both wallets use your existing NMI public/private keys above. Wallet tokens are already device-authenticated and bypass 3-D Secure.',
                 'gaincommerce-nmi-payment-gateway-for-woocommerce'
