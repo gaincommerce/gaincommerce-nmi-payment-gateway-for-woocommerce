@@ -2,8 +2,8 @@
 Contributors: gaincommerce
 Tags: nmi, woocommerce, payment gateway, credit card, checkout
 Requires at least: 6.8
-Tested up to: 7.1.2
-Stable tag: 1.16.6
+Tested up to: 7.1
+Stable tag: 1.16.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Requires Plugins: woocommerce
@@ -127,6 +127,15 @@ Build instructions:
 4. Dynamic Descriptor settings in WooCommerce (when enabled in NMI)
 
 == Changelog ==
+
+= 1.16.7 =
+* Add an "NMI Settings" tab to WooCommerce > Settings, directly after Payments, so the gateway settings are easier to find and manage. It edits the same settings as Payments > Manage.
+* Change the "Settings" link on the Plugins screen to open the new NMI Settings tab.
+* Fix a cancelled Apple Pay sheet on the Checkout Block placing an order with an empty payment token (declined by NMI with "Payment token is empty"). A cancelled sheet now returns the shopper to checkout with no order created.
+* Fix a failed Apple Pay / Google Pay token update on the Checkout Block placing an order with an incomplete token. The shopper now sees "Your Apple Pay / Google Pay payment could not be completed and you have not been charged" and no order is created.
+* Fix an empty wallet block and the "or pay with card" divider showing on the Checkout Block when no wallet is available. Google Pay is now shown only once Google confirms it is ready on the shopper's device.
+* Fix Cloudflare Turnstile logging an "Unknown parameter ?ver" warning by loading its script without a version parameter.
+* Add the Bot Protection, debug console and trace scripts to the BulletProof Security Pro whitelist, so a plugin firewall no longer blocks them with a 403.
 
 = 1.16.6 =
 * Fix PHP warning "Undefined array key "default"" shown at the top of admin pages, and written to the PHP error log, until the gateway settings were saved for the first time. The warning also pushed the footer into the middle of the WooCommerce settings screen.

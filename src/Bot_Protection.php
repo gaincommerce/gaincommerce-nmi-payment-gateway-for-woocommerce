@@ -148,7 +148,9 @@ class Bot_Protection
             $sdk_url .= rawurlencode($site_key);
         }
 
-        wp_register_script('ap-nmi-bot-protection-sdk', $sdk_url, [], AP_NMI_PAYMENT_GATEWAY_VERSION, true);
+        // Version is null on purpose: Cloudflare Turnstile warns about the unknown "?ver=" parameter WordPress would append.
+        // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion -- third-party SDK served from the provider's own CDN; a ?ver= suffix makes Turnstile log an "Unknown parameter" warning, and the provider versions the file itself.
+        wp_register_script('ap-nmi-bot-protection-sdk', $sdk_url, [], null, true);
         wp_enqueue_script('ap-nmi-bot-protection-sdk');
 
         wp_register_script(

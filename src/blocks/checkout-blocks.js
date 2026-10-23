@@ -153,7 +153,7 @@ if ( window.wp && window.wp.hooks && window.wc && window.wc.blocksCheckout ) {
  * switch is still caught by the listener above regardless.
  */
 if ( window.wp && window.wp.data && window.wp.data.select && window.wc && window.wc.blocksCheckout ) {
-    const nmiGatewayId = r.wc_gateway_id || 'gaincommerce_nmi';
+    const nmiGatewayId = settings.wc_gateway_id || 'gaincommerce_nmi';
     const pushIfActive = () => {
         try {
             const active = window.wp.data.select( 'wc/store/payment' ).getActivePaymentMethod();
@@ -238,6 +238,8 @@ const CreditCardForm = ({ billing, eventRegistration, emitResponse }) => {
     const promiseRef = useRef(null); // To hold promise resolve/reject functions
     const walletTokenRef = useRef(null); // Holds wallet token after wallet button tap
     const walletTypeRef  = useRef(null); // Holds wallet type (applepay/googlepay)
+    const walletTokenFailedAtRef = useRef(0); // Set when Collect.js times out outside a card tokenization (wallet path)
+    const [googlePayReady, setGooglePayReady] = useState(false); // Google's isReadyToPay() result
     const lastWalletPriceRef = useRef(null); // Last price string actually pushed to CollectJS.configure()
 
     // Keep refs in sync with state
@@ -361,6 +363,15 @@ const CreditCardForm = ({ billing, eventRegistration, emitResponse }) => {
                     window.NMI_Debug.addSystemInfo('CollectJS Timeout', 'Tokenization did not respond within 10s');
                 }
 
+                // A card tokenization timeout always fires with inSubmission === true,
+                // so a timeout without it can only come from the wallet path, where
+                // Collect.js gives up attaching the wallet data to the token — and
+                // then still calls callback with that incomplete token. Mark it so
+                // the wallet branch of callback can refuse to place an order.
+                if (typeof CollectJS !== 'undefined' && !CollectJS.inSubmission) {
+                    walletTokenFailedAtRef.current = Date.now();
+                }
+
                 const errorMessage = __('Payment processing timed out. Please try again.', 'gaincommerce-nmi-payment-gateway-for-woocommerce');
                 setError(errorMessage);
                 if (promiseRef.current) {
@@ -434,6 +445,40 @@ const CreditCardForm = ({ billing, eventRegistration, emitResponse }) => {
                 if (nmiIsWalletResponse(response)) {
                     const walletType = nmiWalletTypeOf(response);
                     NMITrace.log('blocks:wallet:token', { walletType: walletType });
+
+                    const tokenFailedAt = walletTokenFailedAtRef.current;
+                    walletTokenFailedAtRef.current = 0;
+
+                    // A cancelled Apple Pay sheet is resolved by Collect.js rather than
+                    // rejected, giving a token with no payment data. A real
+                    // authorization always carries the card network, so its absence
+                    // means the shopper cancelled: drop the "timed out" error that
+                    // timeoutCallback just set and do not place an order.
+                    if (walletType === 'applePay' && !(response.wallet && response.wallet.cardNetwork)) {
+                        NMITrace.log('blocks:wallet:cancelled', { walletType: walletType });
+                        setError(null);
+                        return;
+                    }
+
+                    // The shopper completed the sheet but Collect.js failed to attach
+                    // the wallet data (timeoutCallback fired moments ago). NMI would
+                    // decline the order with an empty/incomplete token, so refuse it.
+                    if (tokenFailedAt && (Date.now() - tokenFailedAt) < 30000) {
+                        NMITrace.error('blocks:wallet:token_incomplete', { walletType: walletType });
+                        const walletErrorMessage = __('Your Apple Pay / Google Pay payment could not be completed and you have not been charged. Please try again or pay by card.', 'gaincommerce-nmi-payment-gateway-for-woocommerce');
+                        setError(walletErrorMessage);
+                        if (promiseRef.current) {
+                            if (promiseRef.current.clearTimeout) {
+                                promiseRef.current.clearTimeout();
+                            }
+                            promiseRef.current.reject({
+                                type: emitResponse.responseTypes.ERROR,
+                                message: walletErrorMessage,
+                            });
+                            promiseRef.current = null;
+                        }
+                        return;
+                    }
 
                     walletTokenRef.current = response.token;
                     walletTypeRef.current  = walletType;
@@ -1099,6 +1144,49 @@ const CreditCardForm = ({ billing, eventRegistration, emitResponse }) => {
         CollectJS.configure({ price: liveTotal });
     }, [billing]);
 
+    // Ask Google whether this browser can use Google Pay, so the wallet block and the
+    // "or pay with card" divider only appear when a button will actually render.
+    useEffect(() => {
+        if ( settings.google_pay_enabled !== 'yes' || ! window.isSecureContext ) {
+            return;
+        }
+        let cancelled = false;
+        const check = () => {
+            try {
+                const client = new window.google.payments.api.PaymentsClient({
+                    environment: settings.testmode ? 'TEST' : 'PRODUCTION',
+                });
+                client.isReadyToPay({
+                    apiVersion: 2,
+                    apiVersionMinor: 0,
+                    allowedPaymentMethods: [{
+                        type: 'CARD',
+                        parameters: {
+                            allowedAuthMethods: [ 'PAN_ONLY', 'CRYPTOGRAM_3DS' ],
+                            allowedCardNetworks: [ 'AMEX', 'DISCOVER', 'JCB', 'MASTERCARD', 'VISA' ],
+                        },
+                    }],
+                }).then((result) => {
+                    if ( ! cancelled ) {
+                        setGooglePayReady( !! ( result && result.result ) );
+                    }
+                }).catch(() => {});
+            } catch ( e ) {
+                // Google Pay API unavailable — leave the wallet hidden
+            }
+        };
+        if ( window.google && window.google.payments && window.google.payments.api ) {
+            check();
+        } else {
+            const script = document.createElement('script');
+            script.src = 'https://pay.google.com/gp/p/js/pay.js';
+            script.async = true;
+            script.onload = check;
+            document.head.appendChild(script);
+        }
+        return () => { cancelled = true; };
+    }, []);
+
     // Render the form
     // Both wallet types require HTTPS — guard with isSecureContext before any
     // browser API call so HTTP dev environments don't throw or crash React.
@@ -1112,7 +1200,12 @@ const CreditCardForm = ({ billing, eventRegistration, emitResponse }) => {
             // InvalidAccessError on HTTP — treat as unsupported
         }
     }
-    const googlePayAvailable = settings.google_pay_enabled === 'yes';
+    // Google Pay is enabled in settings, but Collect.js mounts its iframe regardless and
+    // whether a button appears is decided inside that cross-origin iframe. So the
+    // wrapper stays in the DOM (Collect.js needs the mount point) but hidden until
+    // Google's own isReadyToPay() says this browser can actually pay.
+    const googlePayEnabled = settings.google_pay_enabled === 'yes';
+    const googlePayAvailable = googlePayEnabled && googlePayReady;
     const showWallets = applePayAvailable || googlePayAvailable;
 
     return (
@@ -1163,15 +1256,15 @@ const CreditCardForm = ({ billing, eventRegistration, emitResponse }) => {
             {/* End NMI Debug Panel */}
 
             {/* Digital Wallet Buttons — shown above CC form when enabled and supported */}
-            {showWallets && (
-                <div className="nmi-digital-wallets-wrap" style={{ marginBottom: '16px' }}>
+            {(applePayAvailable || googlePayEnabled) && (
+                <div className="nmi-digital-wallets-wrap" style={{ marginBottom: '16px', display: showWallets ? undefined : 'none' }}>
                     {applePayAvailable && (
                         <div className="nmi-apple-pay-wrap" style={{ marginBottom: '10px' }}>
                             <div id="nmi-apple-pay-button-blocks"></div>
                         </div>
                     )}
-                    {googlePayAvailable && (
-                        <div className="nmi-google-pay-wrap" style={{ marginBottom: '10px' }}>
+                    {googlePayEnabled && (
+                        <div className="nmi-google-pay-wrap" style={{ marginBottom: '10px', display: googlePayReady ? undefined : 'none' }}>
                             <div id="nmi-google-pay-button-blocks"></div>
                         </div>
                     )}

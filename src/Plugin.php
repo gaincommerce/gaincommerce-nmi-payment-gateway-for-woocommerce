@@ -33,6 +33,7 @@ class Plugin
 
         Digital_Wallet_Settings::init();
         Processing_Fee_Settings::init();
+        \APNMIPaymentGateway\Settings\NMI_Settings_Tab::init();
 
         // Receiver for browser checkout trace entries, mirrored into the WC log.
         \APNMIPaymentGateway\Checkout_Trace::init();
@@ -84,13 +85,13 @@ class Plugin
      */
     public function maybe_reheal_bps_whitelist(): void
     {
-        if (get_transient('apnmi_bps_whitelist_checked')) {
+        if (get_transient('apnmi_bps_whitelist_checked_' . AP_NMI_PAYMENT_GATEWAY_VERSION)) {
             return;
         }
 
         Bulletproof_Security_Whitelist::maybe_whitelist_scripts();
 
-        set_transient('apnmi_bps_whitelist_checked', 1, DAY_IN_SECONDS);
+        set_transient('apnmi_bps_whitelist_checked_' . AP_NMI_PAYMENT_GATEWAY_VERSION, 1, DAY_IN_SECONDS);
     }
 
     public function init_gateway(): void
@@ -188,7 +189,7 @@ class Plugin
     {
         $settingsLink = sprintf(
             '<a href="%s">%s</a>',
-            admin_url('admin.php?page=wc-settings&tab=checkout&section='.AP_NMI_WC_GATEWAY_ID),
+            admin_url('admin.php?page=wc-settings&tab=nmi'),
             esc_html__('Settings', 'gaincommerce-nmi-payment-gateway-for-woocommerce')
         );
 

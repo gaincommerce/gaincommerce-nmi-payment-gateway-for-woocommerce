@@ -71,6 +71,9 @@ class Bulletproof_Security_Whitelist
         $script_paths = [
             $plugin_folder . '/assets/js/nmi-wallet-support.js',
             $plugin_folder . '/assets/js/nmi-checkout-trace.js',
+            $plugin_folder . '/assets/js/bot-protection.js',
+            $plugin_folder . '/assets/js/nmi-payment-monitor.js',
+            $plugin_folder . '/assets/js/nmi-collectjs-trace.js',
         ];
 
         $missing_rules = [];
