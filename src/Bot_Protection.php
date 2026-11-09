@@ -140,6 +140,12 @@ class Bot_Protection
             return;
         }
 
+        // is_checkout() is also true on the order-received (thank-you) endpoint, where no
+        // card is submitted. Skip it so customers never see the challenge there.
+        if (function_exists('is_wc_endpoint_url') && is_wc_endpoint_url('order-received')) {
+            return;
+        }
+
         $provider = self::get_provider();
         [$site_key] = self::get_keys($provider);
 

@@ -41,10 +41,14 @@ class NMI_Settings_Page extends \WC_Settings_Page
     {
         $gateway = $this->get_gateway();
 
+        \APNMIPaymentGateway\Review\Review_Prompt::render_setup_card();
+
         echo '<h2>' . esc_html($this->label) . '</h2>';
         echo '<table class="form-table">';
         $gateway->generate_settings_html($gateway->get_form_fields(), true);
         echo '</table>';
+
+        \APNMIPaymentGateway\Review\Review_Prompt::render_box();
     }
 
     public function save(): void

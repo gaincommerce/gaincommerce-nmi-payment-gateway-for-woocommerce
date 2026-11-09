@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Gain Commerce NMI Payment Gateway for WooCommerce
  * Description: WooCommerce payment gateway using NMI. Compatible with WooCommerce 8+ (HPOS only) and WordPress 6.8.*
- * Version: 1.16.7
+ * Version: 1.16.8
  * Requires at least: 6.8
  * Tested up to: 7.1
  * Requires PHP: 7.4
@@ -23,7 +23,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Define plugin constants
-define('AP_NMI_PAYMENT_GATEWAY_VERSION', '1.16.7');
+define('AP_NMI_PAYMENT_GATEWAY_VERSION', '1.16.8');
 define('AP_NMI_PAYMENT_GATEWAY_PLUGIN_FILE', __FILE__);
 define('AP_NMI_PAYMENT_GATEWAY_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('AP_NMI_PAYMENT_GATEWAY_PLUGIN_URL', plugin_dir_url(__FILE__));
@@ -36,6 +36,9 @@ define('AP_NMI_WC_META_DATA_TRANSACTION_MODE', '_gaincommerce_nmi_transaction_mo
 define('AP_NMI_WC_GATEWAY_ID', 'gaincommerce_nmi');
 define('AP_NMI_WC_GATEWAY_SETTINGS_ID', 'woocommerce_' . AP_NMI_WC_GATEWAY_ID . '_settings');
 function apnmi_activate() {
+	// Record the install date for the review-prompt milestones (kept if already set).
+	add_option( 'gain_nmi_installed_at', time(), '', 'no' );
+
 	// Whitelist plugin scripts with BulletProof Security Pro, if active.
 	if ( class_exists( 'APNMIPaymentGateway\\Security\\Bulletproof_Security_Whitelist' ) ) {
 		\APNMIPaymentGateway\Security\Bulletproof_Security_Whitelist::maybe_whitelist_scripts();

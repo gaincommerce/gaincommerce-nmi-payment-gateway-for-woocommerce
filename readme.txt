@@ -3,7 +3,7 @@ Contributors: gaincommerce
 Tags: nmi, woocommerce, payment gateway, credit card, checkout
 Requires at least: 6.8
 Tested up to: 7.1
-Stable tag: 1.16.7
+Stable tag: 1.16.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Requires Plugins: woocommerce
@@ -127,6 +127,15 @@ Build instructions:
 4. Dynamic Descriptor settings in WooCommerce (when enabled in NMI)
 
 == Changelog ==
+
+= 1.16.8 =
+* Fix card transactions showing the web server's IP address in NMI instead of the customer's. The shopper's IP is now sent as `ipaddress` on sale, auth and validate requests.
+* Fix the Cloudflare Turnstile "Verify you are human" box showing on the order-received (thank-you) page. Bot Protection now loads only on the cart and checkout pages.
+* Rename the gateway in WooCommerce > Settings > Payments to "NMI Payment Gateway by Gain Commerce".
+* Change the "Manage" button on the Payments screen to open the NMI Settings tab, so there is a single place to manage the gateway.
+* Add review prompts: a milestone notice on WooCommerce settings screens (after 30 orders, or 30 days of use with at least one sale), a review box with a quick satisfaction check on the NMI Settings tab, and a one-time "payment successful" card after the first successful transaction. All prompts can be dismissed permanently, and "Maybe Later" snoozes the notice for 7 days.
+* Review links now open the WordPress.org review form with 5 stars pre-selected, and a WooCommerce-style "please leave a 5-star rating" line appears in the footer of the NMI settings screens until dismissed.
+* Add uninstall cleanup for the review-prompt options.
 
 = 1.16.7 =
 * Add an "NMI Settings" tab to WooCommerce > Settings, directly after Payments, so the gateway settings are easier to find and manage. It edits the same settings as Payments > Manage.

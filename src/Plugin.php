@@ -35,6 +35,9 @@ class Plugin
         Processing_Fee_Settings::init();
         \APNMIPaymentGateway\Settings\NMI_Settings_Tab::init();
 
+        // Review prompts (milestone notice, settings box, setup-complete card).
+        \APNMIPaymentGateway\Review\Review_Prompt::init();
+
         // Receiver for browser checkout trace entries, mirrored into the WC log.
         \APNMIPaymentGateway\Checkout_Trace::init();
 

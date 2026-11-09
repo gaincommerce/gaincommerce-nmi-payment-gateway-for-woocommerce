@@ -119,6 +119,16 @@ class NMI_Base
             return $validation_error;
         }
 
+        // Pass the shopper's IP so NMI doesn't log this web server's IP for every
+        // transaction. Only for customer-initiated types; WC_Geolocation handles
+        // proxies/CDNs (Cloudflare, X-Forwarded-For).
+        if (empty($data['ipaddress']) && in_array($data['type'] ?? '', ['sale', 'auth', 'validate'], true) && class_exists('WC_Geolocation')) {
+            $customer_ip = \WC_Geolocation::get_ip_address();
+            if (!empty($customer_ip) && filter_var($customer_ip, FILTER_VALIDATE_IP)) {
+                $data['ipaddress'] = $customer_ip;
+            }
+        }
+
         $data = apply_filters('gaincommerce_nmi_api_request_data', $data);
 
         $endpoint = $this->get_api_endpoint();

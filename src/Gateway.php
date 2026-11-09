@@ -33,14 +33,23 @@ class Gateway extends WC_Payment_Gateway
     public $descriptor;
     public $descriptor_phone;
 
+    /**
+     * URL WooCommerce's Payments settings page uses for the "Manage" button.
+     * Points to the single "NMI Settings" tab so there is one place to manage the gateway.
+     */
+    public function get_settings_url(): string
+    {
+        return admin_url('admin.php?page=wc-settings&tab=nmi');
+    }
+
     public function __construct()
     {
         $this->id                 = self::GATEWAY_ID;
         // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- intentionally the generic, un-prefixed filter name several WooCommerce gateway-icon customization tutorials/snippets target so one site-wide snippet can override any gateway's icon; renaming it would silently break that convention for merchants already using it.
         $this->icon               = apply_filters('woocommerce_custom_gateway_icon', '');
         $this->has_fields         = true;
-        $this->method_title       = __('Gain Commerce NMI Payment Gateway for WooCommerce', 'gaincommerce-nmi-payment-gateway-for-woocommerce');
-        $this->method_description = __('Accept payments via Gain Commerce NMI Payment Gateway for WooCommerce.', 'gaincommerce-nmi-payment-gateway-for-woocommerce');
+        $this->method_title       = __('NMI Payment Gateway by Gain Commerce', 'gaincommerce-nmi-payment-gateway-for-woocommerce');
+        $this->method_description = __('Accept payments via NMI Payment Gateway by Gain Commerce.', 'gaincommerce-nmi-payment-gateway-for-woocommerce');
         $this->supports           = array(
             'products',
             'refunds',
