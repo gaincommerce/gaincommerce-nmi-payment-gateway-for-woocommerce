@@ -1,6 +1,6 @@
 {
   "name": "gaincommerce-nmi-payment-gateway-for-woocommerce",
-  "version": "1.17.0",
+  "version": "1.17.2",
   "description": "Block checkout scripts for the Gain Commerce NMI Payment Gateway for WooCommerce",
   "license": "GPL-2.0-or-later",
   "private": true,

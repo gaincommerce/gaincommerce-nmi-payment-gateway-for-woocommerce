@@ -149,7 +149,7 @@ class NMI_Process_Payment
         $config = apply_filters('gaincommerce_nmi_process_payment_config', $config, $payment_data, $order);
 
         // Process payment based on transaction mode
-        Logger::get_instance()->debug('Processing payment with data', $payment_data);
+        Logger::get_instance()->debug('Processing payment with data', Logger::mask_payment_data($payment_data));
         
         // Use the new API factory
         $factory = NMI_API_Factory::get_instance();

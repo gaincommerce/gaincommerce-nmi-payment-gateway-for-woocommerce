@@ -115,7 +115,7 @@ class NMI_Payment_API extends NMI_Base
 
     protected function prepare_sale_data(array $payment_data)
     {
-        Logger::get_instance()->debug('NMI Payment API: payment_data', $payment_data);
+        Logger::get_instance()->debug('NMI Payment API: payment_data', Logger::mask_payment_data($payment_data));
 
         $data = [
             'type' => 'sale',
@@ -170,7 +170,7 @@ class NMI_Payment_API extends NMI_Base
 
         $data = apply_filters('apnmi_after_prepare_sale_data', $data, $payment_data);
 
-        Logger::get_instance()->debug('NMI Payment API: Prepared sale data', $data);
+        Logger::get_instance()->debug('NMI Payment API: Prepared sale data', Logger::mask_payment_data($data));
 
         return $data;
     }

@@ -200,6 +200,19 @@ add_filter('script_loader_tag', function($tag, $handle) {
 				? '#nmi-apple-pay-button-blocks'
 				: '#nmi-apple-pay-express';
 			$extra_attrs .= ' data-field-apple-pay-selector="' . esc_attr($apple_pay_selector) . '"';
+
+			// Extra Apple Pay script-tag attributes (attribute name => value), e.g. the
+			// recurring-payment attributes the Enterprise add-on supplies when the cart
+			// holds a subscription. Names must start with data-field-apple-pay-.
+			$apple_pay_attrs = apply_filters('apnmi_collectjs_apple_pay_attributes', [], WC()->cart);
+			if ( is_array($apple_pay_attrs) ) {
+				foreach ( $apple_pay_attrs as $attr_name => $attr_value ) {
+					if ( 0 !== strpos((string) $attr_name, 'data-field-apple-pay-') || ! preg_match('/^[a-z0-9-]+$/', $attr_name) ) {
+						continue;
+					}
+					$extra_attrs .= ' ' . $attr_name . '="' . esc_attr((string) $attr_value) . '"';
+				}
+			}
 		}
 
 		// Same fallback path for Google Pay, and for the same reason: the JS-side

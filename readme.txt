@@ -3,7 +3,7 @@ Contributors: gaincommerce
 Tags: nmi, woocommerce, payment gateway, credit card, checkout
 Requires at least: 6.8
 Tested up to: 7.1
-Stable tag: 1.17.0
+Stable tag: 1.17.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Requires Plugins: woocommerce
@@ -152,6 +152,13 @@ Build instructions:
 
 == Changelog ==
 
+= 1.17.2 =
+* Improved: Apple Pay and Google Pay now have 45 seconds to complete (was 30).
+* Developer: new `apnmi_collectjs_apple_pay_attributes` filter, used by Enterprise 1.8.0 for Apple Pay subscriptions. It does nothing on its own.
+
+= 1.17.1 =
+* Security: stop writing card and personal data to the log. With logging enabled, the payment token, name, address, phone and email were logged in plain text, and card number, expiry and CVV could be logged when Collect.js was not used. These values are now masked (only the last four digits of a card number are kept).
+
 = 1.17.0 =
 * Fix the block checkout showing nothing when a card is declined. The shopper now sees the plain-language decline message (for example "Your card was declined. Please try another card.") at the payment step and can correct the card and try again.
 * Redesign the NMI settings screens: every feature now has its own heading and sits in its own off-white card with space around it, so it is easy to see where one feature ends and the next begins. New headings: General, Environment & API Keys, Payment Processing, Bot Protection, Billing Descriptor and Developer Tools, alongside Digital Wallets, Credit Card Surcharge, Decline Messages and Address Autocomplete. No setting was renamed, moved between screens or reset.
@@ -291,6 +298,12 @@ Build instructions:
 * Initial release
 
 == Upgrade Notice ==
+= 1.17.2 =
+Apple Pay and Google Pay get more time to complete. Needed for Enterprise 1.8.0.
+
+= 1.17.1 =
+Recommended for all stores: card and personal data is no longer written to the debug log.
+
 = 1.17.0 =
 Block checkout now shows why a card was declined, the shipping postcode is sent to NMI, and the settings screens are organised into clear cards. Recommended for all stores.
 
