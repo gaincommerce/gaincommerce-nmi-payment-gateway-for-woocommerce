@@ -405,15 +405,15 @@ const CreditCardForm = ({ billing, eventRegistration, emitResponse }) => {
                     window.NMI_Debug.addSystemInfo('Card Fields Mounted', 'YES');
                 }
             },
-            // CollectJS's own timer. It is shorter than the 35s watchdog on the
+            // CollectJS's own timer. It is shorter than the 50s watchdog on the
             // tokenization promise below, so it always fires first — it must reject the
             // pending order, otherwise the checkout sits idle for another 5s and then
             // reports a second, differently worded timeout.
-            timeoutDuration: 30000,
+            timeoutDuration: 45000,
             timeoutCallback: () => {
                 NMITrace.error('blocks:tokenize:timeout_collectjs', nmiTokenizationTrace());
                 if (typeof window.NMI_Debug !== 'undefined') {
-                    window.NMI_Debug.addSystemInfo('CollectJS Timeout', 'Tokenization did not respond within 30s');
+                    window.NMI_Debug.addSystemInfo('CollectJS Timeout', 'Tokenization did not respond within 45s');
                 }
 
                 // A card tokenization timeout always fires with inSubmission === true,
@@ -824,7 +824,7 @@ const CreditCardForm = ({ billing, eventRegistration, emitResponse }) => {
                     clearTimeout: null 
                 };
 
-                // Backstop only — CollectJS's own 30s timeoutCallback normally rejects
+                // Backstop only — CollectJS's own 45s timeoutCallback normally rejects
                 // first. This catches the case where CollectJS never starts its timer.
                 const timeout = setTimeout(() => {
                     NMITrace.error('blocks:tokenize:timeout_watchdog', nmiTokenizationTrace());
@@ -836,7 +836,7 @@ const CreditCardForm = ({ billing, eventRegistration, emitResponse }) => {
                         });
                         promiseRef.current = null; // Clear ref on timeout
                     }
-                }, 35000); // 35-second timeout
+                }, 50000); // 50-second timeout (CollectJS's own timer is 45s)
 
                 // Store the function to clear the timeout
                 promiseRef.current.clearTimeout = () => clearTimeout(timeout);

@@ -123,6 +123,53 @@ class Logger
     }
 
     /**
+     * Return a copy of payment data that is safe to write to the log.
+     *
+     * Card fields and the payment token are never logged; only the last four
+     * digits of a card number are kept. Personal data (name, address, phone,
+     * email) is replaced with "[hidden]", matching the ACH logs. Nested arrays
+     * such as the shipping block are masked the same way.
+     *
+     * @param array $data Payment data (request, order or card details).
+     * @return array
+     */
+    public static function mask_payment_data(array $data): array
+    {
+        $secret_fields = [
+            'payment_token', 'security_key', 'security-key', 'password',
+            'ccexp', 'cvv', 'checkaba', 'checkaccount', 'checkname',
+            'account_number', 'routing_number',
+        ];
+        $card_number_fields = ['ccnumber'];
+        $personal_fields = [
+            'first_name', 'last_name', 'company', 'address1', 'address2', 'address_1', 'address_2',
+            'city', 'state', 'zip', 'postcode', 'phone', 'email', 'country',
+            'shipping_firstname', 'shipping_lastname', 'shipping_address1', 'shipping_address2',
+            'shipping_city', 'shipping_state', 'shipping_zip', 'shipping_postcode',
+            'shipping_country', 'shipping_phone', 'shipping_email',
+        ];
+
+        foreach ($data as $key => $value) {
+            if (is_array($value)) {
+                $data[$key] = self::mask_payment_data($value);
+                continue;
+            }
+            if ($value === '' || $value === null) {
+                continue;
+            }
+            if (in_array($key, $secret_fields, true)) {
+                $data[$key] = '***';
+            } elseif (in_array($key, $card_number_fields, true)) {
+                $data[$key] = '***' . substr((string) $value, -4);
+            } elseif (in_array($key, $personal_fields, true)) {
+                $data[$key] = '[hidden]';
+            }
+        }
+
+        return $data;
+    }
+
+    /**
      * Redact sensitive fields before they reach the log file.
      */
     private function sanitized_data(array $data): array

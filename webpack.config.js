@@ -13,6 +13,19 @@ module.exports = {
 		...defaultConfig.plugins.filter(
 			(plugin) => 'DependencyExtractionWebpackPlugin' !== plugin.constructor.name
 		),
-		new WooCommerceDependencyExtractionWebpackPlugin(),
+		new WooCommerceDependencyExtractionWebpackPlugin( {
+			// Load React's JSX runtime from WordPress (script handle "react-jsx-runtime", WordPress 6.6+)
+			// instead of bundling a copy, which breaks when WordPress moves to React 19.
+			requestToExternal( request ) {
+				if ( 'react/jsx-runtime' === request ) {
+					return [ 'ReactJSXRuntime' ];
+				}
+			},
+			requestToHandle( request ) {
+				if ( 'react/jsx-runtime' === request ) {
+					return 'react-jsx-runtime';
+				}
+			},
+		} ),
 	],
 };
