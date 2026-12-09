@@ -30,6 +30,12 @@ class Plugin
     {
         add_filter('woocommerce_payment_gateways', [$this, 'add_gateway']);
         add_action('init', [$this, 'init_gateway']);
+        // Saving the gateway settings means the owner has reviewed the billing descriptor: try it again.
+        if (defined('AP_NMI_WC_GATEWAY_SETTINGS_ID')) {
+            add_action('update_option_' . AP_NMI_WC_GATEWAY_SETTINGS_ID, static function () {
+                delete_option(\APNMIPaymentGateway\API\NMI_Payment_API::DESCRIPTOR_REFUSED);
+            });
+        }
 
         Digital_Wallet_Settings::init();
         Processing_Fee_Settings::init();

@@ -355,7 +355,7 @@ class Gateway extends WC_Payment_Gateway
                 'label' => __('Enable custom billing descriptor', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
                 'type' => 'checkbox',
                 'description' => __(
-                    'When enabled, the specified billing descriptor will be sent with transactions.',
+                    'When enabled, the specified billing descriptor will be sent with transactions. Your processor must allow custom descriptors. If it does not, NMI refuses one payment and the descriptor is then switched off automatically.',
                     'gaincommerce-nmi-payment-gateway-for-woocommerce'
                 ),
             ],

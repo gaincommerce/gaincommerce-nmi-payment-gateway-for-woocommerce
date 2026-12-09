@@ -2,8 +2,8 @@
 Contributors: gaincommerce
 Tags: nmi, woocommerce, payment gateway, credit card, checkout
 Requires at least: 6.8
-Tested up to: 7.1
-Stable tag: 1.17.2
+Tested up to: 7.2
+Stable tag: 1.17.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Requires Plugins: woocommerce
@@ -59,14 +59,14 @@ Copyright (C) 2026 AP Holdco LLC dba Gain Commerce. Released under the GNU Gener
 
 1. Upload the `gaincommerce-nmi-payment-gateway-for-woocommerce` folder to `/wp-content/plugins/`, or search and install via **Plugins > Add New** in WordPress.
 2. Activate the plugin through the **Plugins** menu.
-3. Navigate to **WooCommerce > Settings > Payments > Gain Commerce NMI Payment Gateway**.
-4. Enter your NMI API credentials (**Private Security Key** and **Public Security Key**).
+3. Go to **WooCommerce > Settings > NMI Settings**.
+4. Enter your **Live Tokenization Key (Public Key)** and **Live Private Key (API Security Key)** from NMI. For the Sandbox environment, use the Sandbox keys.
 5. (Optional) Configure Bot Protection (reCAPTCHA/Turnstile), Credit Card Surcharging and Address Autocomplete (needs your own Google Places API key).
-6. Set Environment to **Live** or **Test Mode** and save changes.
+6. Set **Environment** to **Test** or **Sandbox**, place a test order, then switch to **Live**.
 
 = Testing Environment Setup =
 
-Enable **Test Mode** in gateway settings and use these standard NMI test card numbers:
+Set **Environment** to **Test** or **Sandbox** and use these standard NMI test card numbers:
 
 * **Visa:** `4111 1111 1111 1111`
 * **Mastercard:** `5431 1111 1111 1111`
@@ -151,6 +151,11 @@ Build instructions:
 10. **Detailed Order Notes:** View full NMI transaction responses, including AVS and CVV verification results.
 
 == Changelog ==
+
+= 1.17.3 =
+* Fix: stores on processors that do not allow custom billing descriptors (NMI error "Custom descriptors are not allowed for this processor") no longer fail every payment. After one refused payment the descriptor is switched off automatically and a note is written to the log.
+* Fix: the billing descriptor now sends the store country as "US" (it sent "US:FL") and includes the store state.
+* Fix: faster store pages. Checkout scripts, including NMI's Collect.js, were loaded on every page of the store; they now load only on cart and checkout.
 
 = 1.17.2 =
 * Improved: Apple Pay and Google Pay now have 45 seconds to complete (was 30).
@@ -298,6 +303,9 @@ Build instructions:
 * Initial release
 
 == Upgrade Notice ==
+= 1.17.3 =
+Faster store pages, and a refused billing descriptor no longer blocks every payment. Recommended for all stores.
+
 = 1.17.2 =
 Apple Pay and Google Pay get more time to complete. Needed for Enterprise 1.8.0.
 

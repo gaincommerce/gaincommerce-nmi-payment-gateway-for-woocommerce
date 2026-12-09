@@ -18,6 +18,9 @@ class NMI_Payment_API extends NMI_Base
 {
     use Single_Instance_Trait;
 
+    /** Option set when the processor refused a custom billing descriptor. */
+    public const DESCRIPTOR_REFUSED = 'apnmi_descriptor_refused';
+
     public function process_sale(array $payment_data)
     {
         $this->logger->info('NMI Payment API: Processing sale transaction');
@@ -27,7 +30,34 @@ class NMI_Payment_API extends NMI_Base
             return $data;
         }
 
-        return $this->make_post_request($data);
+        return $this->send_with_descriptor_fallback($data);
+    }
+
+    /**
+     * Some processors refuse custom billing descriptors ("Custom descriptors are not allowed for this
+     * processor"). The one-time card token is used up by that refused attempt, so the same payment cannot
+     * be sent again. Instead the plugin remembers the refusal and stops sending the descriptor, so the
+     * shopper's next attempt goes through. Saving the gateway settings clears this.
+     *
+     * @param array $data Request data.
+     * @return array|\WP_Error
+     */
+    protected function send_with_descriptor_fallback(array $data)
+    {
+        $response = $this->make_post_request($data);
+
+        if (is_array($response)
+            && '1' !== (string) ($response['response'] ?? '')
+            && false !== stripos((string) ($response['responsetext'] ?? ''), 'descriptors are not allowed')
+            && array_filter(array_keys($data), static function ($key) {
+                return 0 === strpos((string) $key, 'descriptor');
+            })
+        ) {
+            update_option(self::DESCRIPTOR_REFUSED, time(), false);
+            $this->logger->warning('NMI refused the billing descriptor: this processor does not allow custom descriptors. The descriptor will not be sent again. Turn off "Enable Billing Descriptor" in NMI Settings.');
+        }
+
+        return $response;
     }
 
     public function process_auth(array $payment_data)
@@ -42,7 +72,7 @@ class NMI_Payment_API extends NMI_Base
 
         $data['type'] = 'auth';
 
-        return $this->make_post_request($data);
+        return $this->send_with_descriptor_fallback($data);
     }
 
     public function capture_transaction(string $transaction_id, ?float $amount = null)
@@ -232,12 +262,19 @@ class NMI_Payment_API extends NMI_Base
             return $data;
         }
 
+        // The processor already refused a custom descriptor, so do not send it again.
+        if (get_option(self::DESCRIPTOR_REFUSED)) {
+            return $data;
+        }
+
         $address_line_1 = get_option( 'woocommerce_store_address' );
         $address_line_2 = get_option( 'woocommerce_store_address_2' );
         $city = get_option( 'woocommerce_store_city' );
-        $state_code = get_option( 'woocommerce_store_state' );
         $postcode = get_option( 'woocommerce_store_postcode' );
-        $country_code = get_option( 'woocommerce_default_country' );
+        // WooCommerce keeps the store country and state together, for example "US:FL".
+        $country_state = explode( ':', (string) get_option( 'woocommerce_default_country' ) );
+        $country_code = $country_state[0];
+        $state_code = $country_state[1] ?? '';
 
         $address = $address_line_1 . $address_line_2;
 

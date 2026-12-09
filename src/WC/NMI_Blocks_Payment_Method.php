@@ -113,16 +113,28 @@ class NMI_Blocks_Payment_Method extends AbstractPaymentMethodType {
             AP_NMI_PAYMENT_GATEWAY_VERSION
         );
         
-        wp_enqueue_style('ap-nmi-blocks-styles');
 
         if (function_exists('wp_set_script_translations')) {
             wp_set_script_translations('ap-nmi-blocks-integration');
         }
         
-        wp_enqueue_script('nmi-collectjs');
-        wp_enqueue_script('ap-nmi-unified-integration');
+        // WooCommerce calls this method on every store page, so only load the scripts where a
+        // payment can happen. The two block actions cover cart or checkout blocks placed elsewhere.
+        if (is_admin() || (did_action('wp') && (is_cart() || is_checkout() || has_block('woocommerce/checkout') || has_block('woocommerce/cart')))) {
+            self::enqueue_checkout_assets();
+        } else {
+            add_action('woocommerce_blocks_enqueue_cart_block_scripts_before', [self::class, 'enqueue_checkout_assets']);
+            add_action('woocommerce_blocks_enqueue_checkout_block_scripts_before', [self::class, 'enqueue_checkout_assets']);
+        }
 
         return ['ap-nmi-blocks-integration'];
+    }
+
+    public static function enqueue_checkout_assets()
+    {
+        wp_enqueue_style('ap-nmi-blocks-styles');
+        wp_enqueue_script('nmi-collectjs');
+        wp_enqueue_script('ap-nmi-unified-integration');
     }
 
     /**

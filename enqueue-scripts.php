@@ -78,7 +78,10 @@ add_action('wp_enqueue_scripts', function(){
 			'field'    => \APNMIPaymentGateway\Checkout_Trace::FIELD,
 		]
 	);
-	wp_enqueue_script('nmi-checkout-trace');
+	// Only where a payment can happen: this script is in <head>, so loading it site-wide slows every page.
+	if ( function_exists('is_checkout') && ( is_checkout() || is_cart() || has_block('woocommerce/checkout') ) ) {
+		wp_enqueue_script('nmi-checkout-trace');
+	}
 
 	// Digital wallet precondition checks, shared by the legacy and blocks checkouts.
 	wp_register_script(
