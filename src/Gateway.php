@@ -343,6 +343,45 @@ class Gateway extends WC_Payment_Gateway
                 'desc_tip' => false,
                 'class' => 'apnmi-bot-protection-field apnmi-bot-protection-field--turnstile',
             ],
+            'section_decline_limit' => [
+                'title'       => __('Decline Limit', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
+                'type'        => 'title',
+                'class'       => $card,
+                'default'     => '',
+                'description' => __('The last barrier at checkout. After a visitor has had several cards declined in a short time, checkout is paused for them for a while. Off by default. If you use NMI Fraud Prevention, keep the numbers high so NMI acts first.', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
+            ],
+            'decline_limit_enabled' => [
+                'title' => __('Decline Limit', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
+                'label' => __('Pause checkout after repeated declines', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
+                'type' => 'checkbox',
+                'default' => 'no',
+                'description' => __('Only real card declines from NMI are counted, not technical errors. Store managers are never blocked. Visitors are matched by IP address and billing email.', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
+            ],
+            'decline_limit_count' => [
+                'title' => __('Declines', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
+                'type' => 'number',
+                'default' => '10',
+                'desc_tip' => false,
+                'description' => __('Pause checkout after this many declined payments. Minimum 2. Default 10.', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
+                'custom_attributes' => ['min' => '2', 'step' => '1'],
+            ],
+            'decline_limit_window' => [
+                'title' => __('Within (minutes)', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
+                'type' => 'number',
+                'default' => '15',
+                'desc_tip' => false,
+                'description' => __('The declines must happen within this many minutes. Default 15.', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
+                'custom_attributes' => ['min' => '1', 'step' => '1'],
+            ],
+            'decline_limit_block' => [
+                'title' => __('Pause for (minutes)', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
+                'type' => 'number',
+                'default' => '30',
+                'desc_tip' => false,
+                'description' => __('How long checkout stays paused for that visitor. Default 30.', 'gaincommerce-nmi-payment-gateway-for-woocommerce')
+                    . (is_admin() ? '<p><strong>' . esc_html__('Paused now', 'gaincommerce-nmi-payment-gateway-for-woocommerce') . '</strong></p>' . \APNMIPaymentGateway\Decline_Limit::status_html() : ''),
+                'custom_attributes' => ['min' => '1', 'step' => '1'],
+            ],
             'section_descriptor' => [
                 'title'       => __('Billing Descriptor', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
                 'type'        => 'title',
@@ -705,6 +744,18 @@ class Gateway extends WC_Payment_Gateway
         if (!$order) {
             \APNMIPaymentGateway\Checkout_Trace::server('process_payment:order_not_found', ['order_id' => $order_id], 'error');
             wc_add_notice(__('Order not found.', 'gaincommerce-nmi-payment-gateway-for-woocommerce'), 'error');
+            return ['result' => 'fail'];
+        }
+
+        // Decline limit (optional): the last barrier. Explains itself on the order, in the log and in settings.
+        $decline_limit = \APNMIPaymentGateway\Decline_Limit::check($order);
+        if ($decline_limit) {
+            \APNMIPaymentGateway\Checkout_Trace::server('process_payment:decline_limit', ['order_id' => $order_id, 'minutes_left' => $decline_limit['minutes']], 'warning');
+            $order->update_status('failed', __('Payment not attempted: checkout is paused for this visitor by the Decline Limit (NMI Settings).', 'gaincommerce-nmi-payment-gateway-for-woocommerce'));
+            if (defined('REST_REQUEST') && REST_REQUEST) {
+                throw new \Exception(esc_html($decline_limit['message']));
+            }
+            wc_add_notice($decline_limit['message'], 'error');
             return ['result' => 'fail'];
         }
 

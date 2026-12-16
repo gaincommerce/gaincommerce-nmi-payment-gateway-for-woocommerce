@@ -18,6 +18,7 @@ foreach ( array(
 	'gain_nmi_installed_at',
 	'gain_nmi_success_orders',
 	'gain_nmi_setup_card_state',
+	'apnmi_decline_blocks',
 ) as $apnmi_option ) {
 	delete_option( $apnmi_option );
 }

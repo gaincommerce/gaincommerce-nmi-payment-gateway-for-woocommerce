@@ -3,7 +3,7 @@ Contributors: gaincommerce
 Tags: nmi, woocommerce, payment gateway, credit card, checkout
 Requires at least: 6.8
 Tested up to: 7.2
-Stable tag: 1.17.3
+Stable tag: 1.18.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Requires Plugins: woocommerce
@@ -27,6 +27,7 @@ Engineered natively for WooCommerce Checkout Blocks and High-Performance Order S
 * **Express Digital Wallets:** Native support for Apple Pay and Google Pay.
 * **PCI-DSS Compliant Tokenization:** Secure Collect.js integration ensures zero sensitive card storage on your server.
 * **Bot Defense:** Block card-spinning scripts using Google reCAPTCHA v3 or Cloudflare Turnstile.
+* **Decline Limit (optional):** Pause checkout for a visitor after several declined cards in a short time. You set the numbers. Off by default.
 * **Credit Card Surcharges:** Automatically pass processing fees to buyers via flexible flat or percentage rules.
 * **Custom Decline Messages:** Tailor customer-facing error messages for specific decline scenarios to reduce cart abandonment and support tickets.
 * **Checkout Address Autocomplete:** Speed up checkout and reduce address typos with real-time address suggestions powered by Google Places.
@@ -98,6 +99,9 @@ You can enable surcharging in gateway settings to pass a flat fee or a percentag
 = How does bot protection defend against card testing? =
 You can supply your own Google reCAPTCHA v3 or Cloudflare Turnstile API keys in the settings. Once enabled, the system automatically checks checkout attempts to block automated card-spinning scripts from testing stolen card lists on your store.
 
+= What is the Decline Limit? =
+An optional last barrier at checkout. After a visitor has had a set number of cards declined by NMI within a set number of minutes, checkout is paused for them for a while. You choose all three numbers in NMI Settings (defaults: 10 declines, within 15 minutes, paused for 30 minutes). Only real card declines count, not technical errors, and store managers are never blocked. Visitors are matched by IP address and billing email. Every pause is explained in an order note, in the WooCommerce log and in NMI Settings, where you can unblock someone with one click. Privacy: the counters keep only a hash of the visitor, and the paused IP address or masked email is shown in settings only until the pause ends. If you use NMI Fraud Prevention, keep the numbers high so NMI acts first.
+
 = Where can I get support or integration assistance? =
 You can visit our official support portal at [gaincommerce.com/support](https://gaincommerce.com/support) for documentation and help desk assistance.
 
@@ -151,6 +155,10 @@ Build instructions:
 10. **Detailed Order Notes:** View full NMI transaction responses, including AVS and CVV verification results.
 
 == Changelog ==
+
+= 1.18.0 =
+* New: "Button position" setting for Apple Pay and Google Pay on the classic checkout. Show the buttons at the top (default), above the payment methods, or just above the Place Order button.
+* New: optional Decline Limit. Pauses checkout for a visitor after X declined cards within X minutes, for a time you set. Off by default. Only real card declines count, store managers are never blocked, and every pause is explained on the order, in the log and in NMI Settings with a one-click Unblock.
 
 = 1.17.3 =
 * Fix: stores on processors that do not allow custom billing descriptors (NMI error "Custom descriptors are not allowed for this processor") no longer fail every payment. After one refused payment the descriptor is switched off automatically and a note is written to the log.
@@ -303,6 +311,9 @@ Build instructions:
 * Initial release
 
 == Upgrade Notice ==
+= 1.18.0 =
+Adds an optional, off-by-default Decline Limit that pauses checkout after repeated declined cards.
+
 = 1.17.3 =
 Faster store pages, and a refused billing descriptor no longer blocks every payment. Recommended for all stores.
 

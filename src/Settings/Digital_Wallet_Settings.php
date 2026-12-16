@@ -96,7 +96,53 @@ class Digital_Wallet_Settings
             'desc_tip'    => false,
         ];
 
+        $fields['wallet_button_position'] = [
+            'title'       => __( 'Button position', 'gaincommerce-nmi-payment-gateway-for-woocommerce' ),
+            'type'        => 'select',
+            'class'       => 'wc-enhanced-select',
+            'default'     => 'top',
+            'options'     => self::position_options(),
+            'description' => __(
+                'Where the Apple Pay and Google Pay buttons appear on the classic (shortcode) checkout. Choose "Just above the Place Order button" if you sell add-ons or order bumps near it. If the buttons disappear, your checkout template does not support that spot: switch back to "Top of the checkout page". The block checkout always shows them inside the payment form.',
+                'gaincommerce-nmi-payment-gateway-for-woocommerce'
+            ),
+            'desc_tip'    => false,
+        ];
+
         return $fields;
+    }
+
+    // ── Button position ───────────────────────────────────────────────────────
+
+    /** @return array<string,string> Setting value => label. */
+    public static function position_options(): array
+    {
+        return [
+            'top'         => __( 'Top of the checkout page', 'gaincommerce-nmi-payment-gateway-for-woocommerce' ),
+            'payment'     => __( 'Above the payment methods', 'gaincommerce-nmi-payment-gateway-for-woocommerce' ),
+            'place_order' => __( 'Just above the Place Order button', 'gaincommerce-nmi-payment-gateway-for-woocommerce' ),
+        ];
+    }
+
+    /** The saved position, falling back to "top" for anything unknown. */
+    public static function get_position(): string
+    {
+        $settings = get_option( 'woocommerce_' . AP_NMI_WC_GATEWAY_ID . '_settings', [] );
+        $value    = isset( $settings['wallet_button_position'] ) ? (string) $settings['wallet_button_position'] : 'top';
+        return array_key_exists( $value, self::position_options() ) ? $value : 'top';
+    }
+
+    /** WooCommerce hook (and priority) that matches a position. */
+    public static function position_hook( string $position ): array
+    {
+        switch ( $position ) {
+            case 'payment':
+                return [ 'woocommerce_review_order_before_payment', 10 ];
+            case 'place_order':
+                return [ 'woocommerce_review_order_before_submit', 10 ];
+            default:
+                return [ 'woocommerce_before_checkout_form', 5 ];
+        }
     }
 
     // ── Static helpers ────────────────────────────────────────────────────────

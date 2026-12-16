@@ -189,6 +189,8 @@ class NMI_Process_Payment
                 'message' => $processed_response['response_message'] ?: __('Payment failed.', 'gaincommerce-nmi-payment-gateway-for-woocommerce'),
                 // NMI's numeric code, so the gateway can show the shopper a friendly message.
                 'response_code' => $processed_response['response_code'] ?? null,
+                // True only when NMI answered "declined" (not a gateway error). The decline limit counts these.
+                'declined' => !empty($processed_response['declined']),
             ];
         }
     }

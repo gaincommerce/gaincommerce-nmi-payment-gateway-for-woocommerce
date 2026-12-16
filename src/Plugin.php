@@ -59,18 +59,27 @@ class Plugin
         // Optional bot/spam protection (reCAPTCHA v3 / Turnstile) at checkout.
         \APNMIPaymentGateway\Bot_Protection::init();
 
+        // Optional decline limit: pauses checkout after repeated card declines (off by default).
+        \APNMIPaymentGateway\Decline_Limit::init();
+
         // Optional Google address autocomplete at checkout (off until a key is saved).
         \APNMIPaymentGateway\Address_Autocomplete::init();
 
         add_action('woocommerce_blocks_loaded', [$this, 'init_blocks_support']);
 
         // Render Apple Pay + Google Pay express buttons above payment methods on classic checkout.
-        // Two hooks cover different WooCommerce theme templates:
-        //   woocommerce_review_order_before_payment — fires inside the order review table (default)
-        //   woocommerce_before_checkout_form       — fires before the entire form (some themes)
-        // A static flag prevents double output if both hooks fire on the same page.
-        add_action('woocommerce_review_order_before_payment', [$this, 'render_wallet_express_buttons']);
-        add_action('woocommerce_before_checkout_form', [$this, 'render_wallet_express_buttons'], 5);
+        // The spot is a gateway setting (default: top of the page, as before):
+        //   top         — woocommerce_before_checkout_form
+        //   payment     — woocommerce_review_order_before_payment
+        //   place_order — woocommerce_review_order_before_submit
+        // Collect.js draws into whichever box is output, so only the hook changes.
+        [$wallet_hook, $wallet_priority] = Digital_Wallet_Settings::position_hook(Digital_Wallet_Settings::get_position());
+        add_action($wallet_hook, [$this, 'render_wallet_express_buttons'], $wallet_priority);
+        if ('woocommerce_before_checkout_form' === $wallet_hook) {
+            // Some themes never fire the top hook; the payment hook is the old fallback. A static
+            // flag in render_wallet_express_buttons() prevents double output.
+            add_action('woocommerce_review_order_before_payment', [$this, 'render_wallet_express_buttons']);
+        }
 
         add_action('init', [$this, 'load_textdomain']);
 
@@ -170,7 +179,12 @@ class Plugin
             echo '<div id="nmi-google-pay-express" class="nmi-wallet-button"></div>';
         }
 
-        echo '<p class="nmi-or-divider">' . esc_html__( '— or pay below —', 'gaincommerce-nmi-payment-gateway-for-woocommerce' ) . '</p>';
+        if ( 'place_order' === Digital_Wallet_Settings::get_position() ) {
+            // Next to Place Order the card form is already above, so the divider reads the other way.
+            echo '<p class="nmi-or-divider">' . esc_html__( '— or —', 'gaincommerce-nmi-payment-gateway-for-woocommerce' ) . '</p>';
+        } else {
+            echo '<p class="nmi-or-divider">' . esc_html__( '— or pay below —', 'gaincommerce-nmi-payment-gateway-for-woocommerce' ) . '</p>';
+        }
         echo '</div>';
     }
 
